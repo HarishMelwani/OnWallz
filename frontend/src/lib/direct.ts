@@ -169,7 +169,12 @@ export async function loadWallTexts(wall: Fr, force = false): Promise<Map<number
         if (logs.length === 0) break;
         for (const log of logs) {
           const data = (log.logData ?? []).map((hex) => BigInt(hex));
-          // [tag, wall, index, length, ...32 text fields]
+          // short: [tag, wall, index, length, text]
+          // long:  [tag, wall, index, length, ...32 text fields]
+          if (data.length === 5) {
+            texts.set(Number(data[2]), textOf([new Fr(data[4])], Number(data[3])));
+            continue;
+          }
           if (data.length < 36) continue;
           const index = Number(data[2]);
           const length = Number(data[3]);

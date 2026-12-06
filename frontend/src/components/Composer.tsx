@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-const LIMIT = 992;
+const SHORT_LIMIT = 31;
+const LONG_LIMIT = 992;
 
 type Identity = { mode: 0 | 1; tag?: string };
 
@@ -9,13 +10,14 @@ type Props = {
   ownerName: string;
   ownerVerified?: boolean;
   busy?: boolean;
-  onSend: (text: string, identity: Identity) => void;
+  onSend: (text: string, identity: Identity, long: boolean) => void;
 };
 
 export function Composer({ mode, ownerName, ownerVerified, busy, onSend }: Props) {
   const [text, setText] = useState("");
-  
-  
+  // Short is the default: one field, the cheaper note. Long is opt-in, and automatic
+  // once the text cannot fit in 31 bytes.
+  const [long, setLong] = useState(false);
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -27,17 +29,22 @@ export function Composer({ mode, ownerName, ownerVerified, busy, onSend }: Props
     const id = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
     return () => clearInterval(id);
   }, [busy]);
-  const left = LIMIT - text.length;
-  const ready = text.trim().length > 0 && left >= 0;
 
-  
+  const bytes = new TextEncoder().encode(text).length;
+  const needsLong = bytes > SHORT_LIMIT;
+  useEffect(() => {
+    if (needsLong) setLong(true);
+  }, [needsLong]);
+
+  const effectiveLong = long || needsLong;
+  const limit = effectiveLong ? LONG_LIMIT : SHORT_LIMIT;
+  const ready = text.trim().length > 0 && bytes > 0 && bytes <= limit;
   const canSend = ready;
 
   function send() {
-    console.info("[onwallz] composer click", { canSend, ready, len: text.length });
     if (!canSend) return;
     // Always anonymous: the author is never recorded, and the wallet never attaches one.
-    onSend(text.trim(), { mode: 0 });
+    onSend(text.trim(), { mode: 0 }, effectiveLong);
     setText("");
   }
 
@@ -58,7 +65,6 @@ export function Composer({ mode, ownerName, ownerVerified, busy, onSend }: Props
           className="textarea"
           placeholder="say the thing."
           value={text}
-          maxLength={LIMIT}
           rows={3}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -66,9 +72,31 @@ export function Composer({ mode, ownerName, ownerVerified, busy, onSend }: Props
           }}
         />
       </div>
+
+      <div className="note-mode" role="group" aria-label="note size">
+        <button
+          type="button"
+          className={`mode-btn${!effectiveLong ? " active" : ""}`}
+          aria-pressed={!effectiveLong}
+          disabled={needsLong}
+          onClick={() => setLong(false)}
+        >
+          short <span>31 bytes</span>
+        </button>
+        <button
+          type="button"
+          className={`mode-btn${effectiveLong ? " active" : ""}`}
+          aria-pressed={effectiveLong}
+          onClick={() => setLong(true)}
+        >
+          long <span>992 bytes</span>
+        </button>
+        {needsLong && <span className="mode-note">over 31 bytes, long is automatic</span>}
+      </div>
+
       <div className="row">
-        <span className={`counter ${left < 0 ? "over" : ""}`}>
-          {text.length}/{LIMIT}
+        <span className={`counter ${bytes > limit ? "over" : ""}`}>
+          {bytes}/{limit} bytes
         </span>
         <span className="spacer grow" />
         <span className="hint" style={{ marginRight: 8 }}>

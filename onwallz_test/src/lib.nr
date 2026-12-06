@@ -304,3 +304,31 @@ unconstrained fn test_own_ninth_wall_is_still_refused() {
     }
     env.call_private(alice, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 43, 9, 1));
 }
+
+#[test]
+unconstrained fn test_short_note_uses_one_field() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write_short(0x6869, 2, 51, n, len));
+    assert(env.view_public(OnWallz::at(address).notes(wall)) == 1);
+    assert(env.view_public(OnWallz::at(address).post_len_at(wall, 0)) == 2);
+}
+
+#[test(should_fail)]
+unconstrained fn test_short_note_refuses_more_than_31_bytes() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write_short(0x41, 32, 52, n, len));
+}
+
+#[test(should_fail)]
+unconstrained fn test_short_note_refuses_nonzero_padding() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    // length 2, but a byte above the used two bytes is set
+    env.call_private(bob, OnWallz::at(address).write_short(0x010000, 2, 53, n, len));
+}

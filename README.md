@@ -88,12 +88,13 @@ The public half is the only part the world sees, and it is given a wall, some te
 
 **Writing.** `write` runs privately. It refuses your own wall by reading your private notes, then pushes a nullifier scoped to `(wallet, wall, day)`, so the daily limit is enforced without becoming identity.
 
-**Notes.** A note holds up to 992 bytes and always takes the same path: the text is a
-public log tagged with the wall id. There is no short/long split and no text in public
-storage, so a client reads one wall by asking the node for that wall's tag instead of
-scanning every note on the contract. The tag is derived from the wall and a fixed domain
-separator, and a test pins the Noir value to the TypeScript one. Logs are paged 20 at a
-time, per wall.
+**Notes.** A note has two payload sizes, both read through the same per-wall tag. A
+short note is one field (up to 31 bytes) and is the default; a long note is 32 fields (up
+to 992 bytes) and is chosen when the text cannot fit in 31 bytes. Short notes send and
+store one text field instead of 32, which is where the fee saving on mainnet comes from.
+State keeps only the length and metadata. A reader asks the node for the wall's tag and
+decodes each log by its length. A test pins the Noir tag to the TypeScript one, and logs
+are paged 20 at a time, per wall.
 
 **Time.** The public half stamps every note with block time. The interface never invents a timestamp.
 

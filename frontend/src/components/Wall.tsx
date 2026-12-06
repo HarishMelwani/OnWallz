@@ -174,7 +174,7 @@ export function Wall({
 
 
 
-  async function send(text: string, identity: { mode: 0 | 1; tag?: string }) {
+  async function send(text: string, identity: { mode: 0 | 1; tag?: string }, long = false) {
     setBusy(true);
     setError(null);
     try {
@@ -276,7 +276,7 @@ export function Wall({
       )}
 
       {!isOwner && walletConnected && check.status === "ready" && (
-        <Composer mode="ready" ownerName={page.display} ownerVerified={handleVerified} busy={busy} onSend={(t, id) => send(t, id)} />
+        <Composer mode="ready" ownerName={page.display} ownerVerified={handleVerified} busy={busy} onSend={(t, id, long) => send(t, id, long)} />
       )}
 
 

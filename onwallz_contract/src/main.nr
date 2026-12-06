@@ -47,9 +47,9 @@ pub contract OnWallz {
     global FOG_NAMES_SLOT: Field = 8;
     global FOG_OWNERS_SLOT: Field = 9;
 
-    /// A note is up to 32 fields of 31 bytes each, so 992 bytes of text. Every note takes
-    /// the same path: the text is a public log tagged with the wall, and state keeps only
-    /// its length and metadata.
+    /// A note is up to 32 fields of 31 bytes each, so 992 bytes of text. There are two
+    /// payloads: one field for short notes, 32 for long ones. Both emit a public log
+    /// tagged with the wall; state keeps only length and metadata.
     global MAX_FIELDS: u32 = 32;
 
     /// A note was published. Carries no author information.
@@ -134,6 +134,18 @@ pub contract OnWallz {
         reply_text: Map<Field, PublicMutable<Field, Context>, Context>,
         // The Fog registry this deployment checks against, fixed at construction.
         fog_registry: PublicImmutable<AztecAddress, Context>,
+    }
+
+    /// A short note is one field: its bytes must fit the declared length, right-aligned.
+    #[internal("private")]
+    fn assert_canonical_short(text: Field, length: u32) {
+        let bytes: [u8; 32] = text.to_be_bytes();
+        let first_used = 32 - length;
+        for k in 0..32 {
+            if k < first_used {
+                assert(bytes[k] == 0, "nonzero padding");
+            }
+        }
     }
 
     /// Text is packed 31 bytes per field, right-aligned: a one-byte chunk is a small
@@ -236,6 +248,63 @@ pub contract OnWallz {
         // lets them tombstone later without revealing who they are.
         let key = poseidon2_hash([secret, wall, nonce]);
         self.enqueue(OnWallz::at(self.address)._publish(wall, text, length, nonce, key, name));
+    }
+
+    /// Write a short note, at most 31 bytes, in one field.
+    ///
+    /// Same author, same daily limit, same wall rules as `write`. The only difference is
+    /// the payload: one field instead of 32, so a "gm" pays for one field.
+    #[external("private")]
+    fn write_short(text: Field, length: u8, nonce: Field, name: Field, name_len: u8) {
+        assert(nonce != 0, "nonce required");
+        assert(length > 0, "text required");
+        assert(length as u32 <= 31, "short note is 31 bytes at most");
+        assert(name_len > 0, "username required");
+        assert(name_len as u32 <= 15, "username too long");
+        self.internal.assert_canonical_short(text, length as u32);
+        let wall = poseidon2_hash([name, name_len as Field, DOMAIN_WALL]);
+        let me = self.msg_sender();
+
+        let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
+        for i in 0..10 {
+            if i < owned.len() {
+                assert(
+                    owned.get_unchecked(i).note.name != wall,
+                    "you cannot write on your own wall",
+                );
+            }
+        }
+
+        let secret = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
+        let day = self.context.get_anchor_block_header().timestamp() / 86400;
+        let limit = poseidon2_hash([secret, wall, day as Field, DOMAIN_DAILY]);
+        self.context.push_nullifier_unsafe(limit);
+        let key = poseidon2_hash([secret, wall, nonce]);
+        self.enqueue(OnWallz::at(self.address)._publish_short(wall, text, length, nonce, key));
+    }
+
+    /// Public half of a short note.
+    #[external("public")]
+    #[only_self]
+    fn _publish_short(wall: Field, text: Field, length: u8, nonce: Field, key: Field) {
+        assert(self.storage.exists.at(wall).read(), "no such wall");
+        let count = self.storage.post_count.at(wall).read();
+        let id = poseidon2_hash([wall, count as Field]);
+        self.storage.post_len.at(id).write(length as u16);
+        let tag = compute_log_tag(wall, DOM_SEP_WALL_NOTES);
+        self.context.emit_public_log_unsafe(tag, [wall, count as Field, length as Field, text]);
+        self.storage.post_wall.at(id).initialize(wall);
+        self.storage.post_nonce.at(id).initialize(nonce);
+        self.storage.post_key.at(id).initialize(key);
+        self.storage.post_time.at(id).initialize(self.context.timestamp() as Field);
+        self.storage.post_count.at(wall).write(count + 1);
+
+        let seq = self.storage.activity_count.read();
+        self.storage.activity_wall.at(seq).write(wall);
+        self.storage.activity_post.at(seq).write(id);
+        self.storage.activity_index.at(seq).write(count);
+        self.storage.activity_count.write(seq + 1);
+        self.emit(Posted { wall, index: count, length: length as u16 });
     }
 
     /// Public half of a wall post. Receives no author information.

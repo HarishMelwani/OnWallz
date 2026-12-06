@@ -289,6 +289,7 @@ export default function App() {
     wall: string,
     text: string,
     identity: { mode: 0 | 1; tag?: string },
+    long = false,
   ): Promise<string | null> {
     if (wallet.status !== "connected" || !wallet.address) {
       return "connect your wallet to write";
@@ -300,7 +301,7 @@ export default function App() {
       const chain = await import("./lib/chain");
       console.info("[onwallz] write: resolving wall", wall);
       const before = (await chain.readWall(wall, wallet.address)).length;
-      await chain.writeOnWall(wall, text, wallet.address, identity);
+      await chain.writeOnWall(wall, text, wallet.address, identity, long);
 
       // The transaction is submitted, not proven-in-page. Poll the chain briefly so
       // the note appears the moment it is actually readable, without a manual reload.

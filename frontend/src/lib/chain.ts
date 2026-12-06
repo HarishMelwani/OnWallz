@@ -407,12 +407,18 @@ export async function writeOnWall(
   text: string,
   from: string,
   identity?: { mode: 0 | 1; tag?: string },
+  long = false,
 ) {
   const { fields, length } = packText(text);
   const packed = packText(wall.trim().replace(/^@/, "").toLowerCase());
   const c = await contract();
   const sender = AztecAddress.fromStringUnsafe(from);
-  const call = c.methods.write(fields, length, randomNonce(), packed.fields[0], packed.length);
+  // Short is the default and the cheaper path; anything over 31 bytes, or a note the
+  // user explicitly marked long, takes the 32-field path.
+  const useShort = !long && length > 0 && length <= 31;
+  const call = useShort
+    ? c.methods.write_short(fields[0], length, randomNonce(), packed.fields[0], packed.length)
+    : c.methods.write(fields, length, randomNonce(), packed.fields[0], packed.length);
   // Simulate first: it costs nothing and turns an opaque wallet error into the real
   // reason ("no such wall", "your own wall", "already wrote today").
   try {

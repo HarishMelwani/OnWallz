@@ -18,7 +18,7 @@ Contract: `0x191f7845a78e052ea42890b9cecfc36380e3b223ae0c789ad0c7445e3317a236`
 
 A public wall for a handle, and an anonymous note for anyone who visits it.
 
-- connect a wallet, pick a handle, and the wall is yours
+- connect a wallet, pick a handle, and the wall is yours; one wall per wallet
 - anyone else may write on it, anonymously, once per day
 - you reply on your own wall, signed, because it is the one place you are the owner
 - you write anonymously on everyone else's wall
@@ -84,7 +84,13 @@ The public half is the only part the world sees, and it is given a wall, some te
 
 ## How it works
 
-**Creating a wall.** `create(name, len)` runs privately, inserts an ownership note into your wallet, and enqueues `_create`, which sets the public facts: the name exists, it is taken, its display name, and a note count of zero. The chain learns that a name is taken, never by whom.
+**Creating a wall.** `create(name, len)` runs privately, pushes a one-time nullifier derived
+from the wallet's secret, inserts an ownership note into your wallet, and enqueues `_create`,
+which sets the public facts: the name exists, it is taken, its display name, and a note
+count of zero. The chain learns that a name is taken, never by whom. The nullifier is what
+makes the one-wall limit real: the same wallet cannot create a second wall, while a fresh
+wallet can. A create that loses the race for a name reverts whole, so it does not spend the
+nullifier.
 
 **Writing.** `write` runs privately. It refuses your own wall by reading your private notes, then pushes a nullifier scoped to `(wallet, wall, day)`, so the daily limit is enforced without becoming identity.
 

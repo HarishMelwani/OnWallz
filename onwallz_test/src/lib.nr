@@ -296,13 +296,12 @@ unconstrained fn test_exactly_992_bytes_is_accepted() {
 }
 
 #[test(should_fail)]
-unconstrained fn test_own_ninth_wall_is_still_refused() {
+unconstrained fn test_a_wallet_can_create_only_one_wall() {
     let (mut env, alice, _bob, address, _fog) = setup();
-    // Nine walls: the ownership getter returns up to 10, and every one must be inspected.
-    for i in 1..10 {
-        env.call_private(alice, OnWallz::at(address).create(i as Field, 1));
-    }
-    env.call_private(alice, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 43, 9, 1));
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    // Second wall from the same wallet: the one-wall nullifier is already spent.
+    env.call_private(alice, OnWallz::at(address).create(0x616c696365, 5));
 }
 
 #[test]

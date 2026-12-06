@@ -36,6 +36,8 @@ pub contract OnWallz {
     // Domain separators, so no two hashes in this contract can collide.
     global DOMAIN_DAILY: Field = 0x44415931;
     global DOMAIN_WALL: Field = 0x57414c4c;
+    // One wall per wallet, enforced by a nullifier rather than a note count.
+    global DOMAIN_ONE_WALL: Field = 0x4f4e4557;
     // Every note log is tagged with its wall, so a client reads one wall's notes
     // without scanning every note on the contract. The client uses the same domain.
     global DOM_SEP_WALL_NOTES: u32 = 0x574c4e54;
@@ -186,8 +188,15 @@ pub contract OnWallz {
         assert(len > 0, "username required");
         assert(len as u32 <= 15, "username too long");
         let wall = poseidon2_hash([name, len as Field, DOMAIN_WALL]);
+        let me = self.msg_sender();
 
-        self.storage.names.at(self.msg_sender()).insert(NameNote { name: wall, handle: name }).deliver(MessageDelivery::onchain_constrained());
+        // One wall per wallet. The secret is derived from the account, so the same wallet
+        // produces the same nullifier and the protocol rejects a second create. A failed
+        // create (name taken) reverts atomically, so it does not burn this.
+        let secret = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
+        self.context.push_nullifier_unsafe(poseidon2_hash([secret, DOMAIN_ONE_WALL]));
+
+        self.storage.names.at(me).insert(NameNote { name: wall, handle: name }).deliver(MessageDelivery::onchain_constrained());
         self.enqueue(OnWallz::at(self.address)._create(wall, name));
     }
 

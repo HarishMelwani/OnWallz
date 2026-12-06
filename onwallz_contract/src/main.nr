@@ -39,6 +39,8 @@ pub contract OnWallz {
     // Every note log is tagged with its wall, so a client reads one wall's notes
     // without scanning every note on the contract. The client uses the same domain.
     global DOM_SEP_WALL_NOTES: u32 = 0x574c4e54;
+    // Replies are logged under their own per-wall tag, so their text never sits in state.
+    global DOM_SEP_WALL_REPLIES: u32 = 0x57525250;
     // Fog Names v8 hashes a label with its own separators, and stores holders in the
     // `owners` map at storage slot 9 (names meta lives at 8). Both are pinned so the
     // private half can prove Fog ownership from public state.
@@ -93,7 +95,7 @@ pub contract OnWallz {
     struct Replied {
         wall: Field,
         post_id: Field,
-        text: Field,
+        length: u16,
     }
 
     /// A note withdrawn by its author. The text stays on chain.
@@ -130,8 +132,8 @@ pub contract OnWallz {
         // Tombstones: content is never rewritten, only marked.
         post_deleted: Map<Field, PublicImmutable<bool, Context>, Context>,
         replied: Map<Field, PublicImmutable<bool, Context>, Context>,
-        // post id -> the owner's reply text
-        reply_text: Map<Field, PublicMutable<Field, Context>, Context>,
+        // post id -> the owner's reply length; the text itself is a per-wall log
+        reply_len: Map<Field, PublicImmutable<u16, Context>, Context>,
         // The Fog registry this deployment checks against, fixed at construction.
         fog_registry: PublicImmutable<AztecAddress, Context>,
     }
@@ -371,15 +373,31 @@ pub contract OnWallz {
     /// The wall owner replies to a post, on their own wall, as themselves.
     ///
     /// Ownership is proved from a private note, so the chain learns only that someone
-    /// who owns the wall replied. The reply is signed in the interface, because the
-    /// wall's own name is the owner's name.
+    /// who owns the wall replied. A reply is public by design: it is the owner speaking.
+    /// Short replies are one field; long replies take 32. Both log their text.
     #[external("private")]
-    fn reply(wall: Field, post_id: Field, text: Field) {
-        assert(text != 0, "reply required");
+    fn reply(wall: Field, post_id: Field, text: Field, length: u8) {
+        assert(length > 0, "reply required");
+        assert(length as u32 <= 31, "short reply is 31 bytes at most");
+        self.internal.assert_canonical_short(text, length as u32);
+        self.internal.assert_reply_owner(wall);
+        self.enqueue(OnWallz::at(self.address)._reply(wall, post_id, text, length));
+    }
+
+    #[external("private")]
+    fn reply_long(wall: Field, post_id: Field, text: [Field; 32], length: u16) {
+        assert(length > 0, "reply required");
+        assert(length as u32 <= MAX_FIELDS * 31, "reply too long");
+        self.internal.assert_canonical_text(text, length as u32);
+        self.internal.assert_reply_owner(wall);
+        self.enqueue(OnWallz::at(self.address)._reply_long(wall, post_id, text, length));
+    }
+
+    #[internal("private")]
+    fn assert_reply_owner(wall: Field) {
         let me = self.msg_sender();
         let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
         let mut owned = false;
-        // Fixed bound: loop limits must be compile-time constants.
         for i in 0..10 {
             if i < notes.len() {
                 if notes.get_unchecked(i).note.name == wall {
@@ -388,17 +406,43 @@ pub contract OnWallz {
             }
         }
         assert(owned, "only the wall owner");
-        self.enqueue(OnWallz::at(self.address)._reply(wall, post_id, text));
     }
 
     #[external("public")]
     #[only_self]
-    fn _reply(wall: Field, post_id: Field, text: Field) {
+    fn _reply(wall: Field, post_id: Field, text: Field, length: u8) {
+        let tag = self.internal.open_reply(wall, post_id, length as u16);
+        self.context.emit_public_log_unsafe(tag, [wall, post_id, length as Field, text]);
+        self.emit(Replied { wall, post_id, length: length as u16 });
+    }
+
+    #[external("public")]
+    #[only_self]
+    fn _reply_long(wall: Field, post_id: Field, text: [Field; 32], length: u16) {
+        let tag = self.internal.open_reply(wall, post_id, length);
+        self.context.emit_public_log_unsafe(tag, [wall, post_id, length as Field].concat(text));
+        self.emit(Replied { wall, post_id, length });
+    }
+
+    #[internal("public")]
+    fn open_reply(wall: Field, post_id: Field, length: u16) -> Field {
         assert(self.storage.post_wall.at(post_id).read() == wall, "post is on another wall");
         assert(!self.storage.replied.at(post_id).is_initialized(), "already replied");
         self.storage.replied.at(post_id).initialize(true);
-        self.storage.reply_text.at(post_id).write(text);
-        self.emit(Replied { wall, post_id, text });
+        self.storage.reply_len.at(post_id).initialize(length);
+        compute_log_tag(wall, DOM_SEP_WALL_REPLIES)
+    }
+
+    /// Whether a note was replied to, and how many bytes the reply holds.
+    #[external("public")]
+    #[view]
+    fn read_reply(wall: Field, index: u32) -> pub (bool, u16) {
+        let id = poseidon2_hash([wall, index as Field]);
+        if self.storage.replied.at(id).is_initialized() {
+            (true, self.storage.reply_len.at(id).read())
+        } else {
+            (false, 0)
+        }
     }
 
     /// The wall's packed username, or 0 when it has none.
@@ -461,16 +505,6 @@ pub contract OnWallz {
     #[view]
     fn post_time_at(wall: Field, index: u32) -> Field {
         self.storage.post_time.at(poseidon2_hash([wall, index as Field])).read()
-    }
-
-    #[external("public")]
-    #[view]
-    fn read_reply(wall: Field, index: u32) -> pub (bool, Field) {
-        let id = poseidon2_hash([wall, index as Field]);
-        (
-            self.storage.replied.at(id).read(),
-            self.storage.reply_text.at(id).read(),
-        )
     }
 
     /// Whether a note has been tombstoned by its author.

@@ -327,13 +327,13 @@ export default function App() {
   }
 
 
-  async function reply(wall: string, postId: string, text: string): Promise<string | null> {
+  async function reply(wall: string, postId: string, text: string, long = false): Promise<string | null> {
     if (wallet.status !== "connected" || !wallet.address) {
       return "connect your wallet to reply";
     }
     try {
       const chain = await import("./lib/chain");
-      await chain.replyToPost(wall, postId, text, wallet.address);
+      await chain.replyToPost(wall, postId, text, wallet.address, long);
       setRefreshKey((k) => k + 1);
     } catch (err) {
       return `the contract rejected this reply: ${err instanceof Error ? err.message : String(err)}`;

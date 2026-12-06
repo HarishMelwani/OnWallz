@@ -226,6 +226,62 @@ export type DirectWall = {
   posts: DirectPost[];
 };
 
+const DOM_SEP_WALL_REPLIES = 0x57525250;
+
+/** Reply text of one wall, keyed by post id. Short replies are 5-field logs, long 36. */
+export async function loadReplyTexts(wall: Fr, force = false): Promise<Map<string, string>> {
+  const key = `reply:${wall.toString()}`;
+  const cached = wallText.get(key);
+  if (!force && cached && Date.now() - cached.at < WALL_TEXT_CACHE_MS) return cached.texts as unknown as Map<string, string>;
+  const contract = liveAddress();
+  const { computeLogTag } = await import("@aztec-labs/stdlib/hash");
+  const tag = (await computeLogTag(wall, DOM_SEP_WALL_REPLIES as never)).toString();
+  const texts = new Map<string, string>();
+  let afterLog: Record<string, unknown> | null = null;
+  try {
+    for (let page = 0; page < 40; page++) {
+      const tagQuery = afterLog ? { tag, afterLog } : tag;
+      const res = await fetch(NODE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "node_getPublicLogsByTags",
+          params: [{ contractAddress: contract, tags: [tagQuery] }],
+        }),
+      });
+      const json = (await res.json()) as {
+        result?: { logData?: string[]; blockNumber?: number; txIndexWithinBlock?: number; logIndexWithinTx?: number }[][];
+        error?: { message?: string };
+      };
+      if (json.error) throw new Error(json.error.message ?? "reply log query failed");
+      const logs = json.result?.[0] ?? [];
+      if (logs.length === 0) break;
+      for (const log of logs) {
+        const data = (log.logData ?? []).map((hex) => BigInt(hex));
+        if (data.length === 5) {
+          texts.set(data[2].toString(), textOf([new Fr(data[4])], Number(data[3])));
+        } else if (data.length >= 36) {
+          texts.set(data[2].toString(), textOf(data.slice(4, 36).map((v) => new Fr(v)), Number(data[3])));
+        }
+      }
+      const last = logs[logs.length - 1];
+      if (!last || last.blockNumber === undefined) break;
+      afterLog = {
+        blockNumber: last.blockNumber,
+        txIndexWithinBlock: last.txIndexWithinBlock,
+        logIndexWithinTx: last.logIndexWithinTx,
+      };
+      if (logs.length < 20) break;
+    }
+  } catch (err) {
+    console.warn("[onwallz] could not read reply logs:", err);
+  }
+  wallText.set(key, { at: Date.now(), texts: texts as unknown as Map<number, string> });
+  return texts;
+}
+
 export async function readWallDirect(handle: string): Promise<DirectWall> {
   const name = handle.trim().replace(/^@/, "").toLowerCase();
   const wall = await wallIdOf(name);
@@ -238,14 +294,14 @@ export async function readWallDirect(handle: string): Promise<DirectWall> {
 
   const count = Number(countRaw.toString());
   const texts = await loadWallTexts(wall);
+  const replyTexts = await loadReplyTexts(wall);
   const posts = await Promise.all(
     Array.from({ length: count }, async (_, index) => {
       const id = await poseidon2Hash([wall, new Fr(index)]);
-      const [length, timeRaw, replied, replyText, nonce] = await Promise.all([
+      const [length, timeRaw, replied, nonce] = await Promise.all([
         readMap("post_len", id),
         readMap("post_time", id),
         readMap("replied", id),
-        readMap("reply_text", id),
         readMap("post_nonce", id),
       ]);
       // The public half stores block time in seconds; notes written before that have
@@ -263,7 +319,7 @@ export async function readWallDirect(handle: string): Promise<DirectWall> {
         mode: 0,
         tag: null,
         replied: didReply,
-        replyText: didReply ? textOf([replyText]) : null,
+        replyText: didReply ? (replyTexts.get(BigInt(id.toString()).toString()) ?? "") : null,
         nonce: nonce.toString(),
         // Only used to explain a note whose log could not be read.
         long: lengthValue > 0 && text.length === 0,

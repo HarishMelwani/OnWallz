@@ -12,7 +12,7 @@ type Props = {
   snap: Snapshot;
   handle: string;
   onWrite: (text: string, identity: { mode: 0 | 1; tag?: string }) => Promise<string | null>;
-  onReply: (postId: string, text: string) => Promise<string | null>;
+  onReply: (postId: string, text: string, long: boolean) => Promise<string | null>;
   onHome: () => void;
   goCreate: () => void;
   walletConnected: boolean;
@@ -59,6 +59,7 @@ export function Wall({
     prevCount.current = posts.length;
   }, [posts.length]);
   const [replyText, setReplyText] = useState("");
+  const [replyLong, setReplyLong] = useState(false);
   const [busy, setBusy] = useState(false);
   const [replyElapsed, setReplyElapsed] = useState(0);
   useEffect(() => {
@@ -187,10 +188,11 @@ export function Wall({
 
   async function submitReply(p: string) {
     if (!replyText.trim()) return;
+    const bytes = new TextEncoder().encode(replyText.trim()).length;
     setBusy(true);
     setError(null);
     try {
-      const err = await onReply(p, replyText.trim());
+      const err = await onReply(p, replyText.trim(), replyLong || bytes > 31);
       if (err) setError(err);
       else {
         setReplyTo(null);
@@ -366,6 +368,7 @@ export function Wall({
                     onClick={() => {
                       setReplyTo(p.id);
                       setReplyText("");
+                      setReplyLong(false);
                     }}
                   >
                     reply ↗
@@ -381,14 +384,41 @@ export function Wall({
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
                       autoFocus
-                      maxLength={140}
                     />
+                    {(() => {
+                      const bytes = new TextEncoder().encode(replyText).length;
+                      const needsLong = bytes > 31;
+                      const limit = replyLong || needsLong ? 992 : 31;
+                      return (
+                        <div className="note-mode" role="group" aria-label="reply size">
+                          <button
+                            type="button"
+                            className={`mode-btn${!(replyLong || needsLong) ? " active" : ""}`}
+                            disabled={needsLong}
+                            onClick={() => setReplyLong(false)}
+                          >
+                            short <span>31 bytes</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`mode-btn${replyLong || needsLong ? " active" : ""}`}
+                            onClick={() => setReplyLong(true)}
+                          >
+                            long <span>992 bytes</span>
+                          </button>
+                          <span className={`mode-note${bytes > limit ? " over" : ""}`}>
+                            {bytes}/{limit} bytes
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <div className="row">
                       <button
                         className="btn ghost sm"
                         onClick={() => {
                           setReplyTo(null);
                           setReplyText("");
+                          setReplyLong(false);
                         }}
                       >
                         cancel

@@ -109,11 +109,11 @@ unconstrained fn test_owner_replies_on_their_wall() {
     env.call_private(bob, OnWallz::at(address).write([9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 41, n, len));
 
     let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
-    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 555));
+    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 555, 2));
 
-    let (replied, text) = env.view_public(OnWallz::at(address).read_reply(wall, 0));
+    let (replied, length) = env.view_public(OnWallz::at(address).read_reply(wall, 0));
     assert(replied);
-    assert(text == 555);
+    assert(length == 2);
 }
 
 #[test(should_fail)]
@@ -125,7 +125,7 @@ unconstrained fn test_stranger_cannot_reply_as_the_owner() {
     env.call_private(bob, OnWallz::at(address).write([9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 51, n, len));
 
     let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
-    env.call_private(bob, OnWallz::at(address).reply(wall, post_id, 1));
+    env.call_private(bob, OnWallz::at(address).reply(wall, post_id, 1, 1));
 }
 
 #[test]
@@ -331,4 +331,29 @@ unconstrained fn test_short_note_refuses_nonzero_padding() {
     env.call_private(alice, OnWallz::at(address).create(n, len));
     // length 2, but a byte above the used two bytes is set
     env.call_private(bob, OnWallz::at(address).write_short(0x010000, 2, 53, n, len));
+}
+
+#[test]
+unconstrained fn test_owner_sends_a_long_reply() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write([9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 44, n, len));
+    let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
+    env.call_private(alice, OnWallz::at(address).reply_long(wall, post_id, [1; 32], 992));
+    let (replied, length) = env.view_public(OnWallz::at(address).read_reply(wall, 0));
+    assert(replied);
+    assert(length == 992);
+}
+
+#[test(should_fail)]
+unconstrained fn test_short_reply_refuses_more_than_31_bytes() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write([9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 45, n, len));
+    let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
+    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 1, 32));
 }

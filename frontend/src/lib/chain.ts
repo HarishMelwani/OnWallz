@@ -485,7 +485,7 @@ export async function unlinkFog(wall: string, from: string) {
 }
 
 /** Deterministic wall id for a username, as computed on-chain. */
-export async function replyToPost(wall: string, postId: string, text: string, from: string) {
+export async function replyToPost(wall: string, postId: string, text: string, from: string, long = false) {
   const c = await contract();
   const key = await wallKey(wall, from);
 
@@ -500,7 +500,11 @@ export async function replyToPost(wall: string, postId: string, text: string, fr
   }
 
   const sender = AztecAddress.fromStringUnsafe(from);
-  const call = c.methods.reply(key, Fr.fromString(fieldId), toField(text));
+  const { fields, length } = packText(text);
+  const useShort = !long && length > 0 && length <= 31;
+  const call = useShort
+    ? c.methods.reply(key, Fr.fromString(fieldId), fields[0], length)
+    : c.methods.reply_long(key, Fr.fromString(fieldId), fields, length);
   // Same as writes: simulate first so "only the wall owner" reaches the user instead
   // of the wallet's catch-all error.
   try {

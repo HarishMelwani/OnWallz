@@ -98,7 +98,12 @@ are paged 20 at a time, per wall.
 
 **Time.** The public half stamps every note with block time. The interface never invents a timestamp.
 
-**Replies.** Only the owner can reply, proved from the private ownership note. The chain learns that the wall's owner replied, not which wallet that is.
+**Replies.** Only the owner can reply, proved from the private ownership note. The chain
+learns that the wall's owner replied, not which wallet that is. Replies have the same two
+payloads as notes: a short reply is one field (31 bytes) and a long reply is 32 fields
+(992 bytes). The text is logged under its own per-wall reply tag, so even a long reply
+costs one log instead of 32 storage slots; state keeps only the replied flag and length.
+The interface defaults to short and switches to long past 31 bytes.
 
 **Search.** The home page builds a list of walls from `Created` events and their names from the public `display` map. Typing a prefix filters that local list, so only walls that exist can be opened or written to. A wall that linked a Fog name can also be found by that name.
 

@@ -57,7 +57,7 @@ export async function loadRegisteredWalls(force = false): Promise<RegisteredWall
     const walls: bigint[] = [];
     try {
       let afterLog: Record<string, unknown> | null = null;
-      for (let page = 0; page < 40; page++) {
+      while (true) {
         const tagQuery = afterLog ? { tag: CREATED_TAG, afterLog } : CREATED_TAG;
         const res = await fetch(NODE_URL, {
           method: "POST",
@@ -83,11 +83,18 @@ export async function loadRegisteredWalls(force = false): Promise<RegisteredWall
         }
         const last = logs[logs.length - 1];
         if (!last || last.blockNumber === undefined) break;
-        afterLog = {
+        const next = {
           blockNumber: last.blockNumber,
           txIndexWithinBlock: last.txIndexWithinBlock,
           logIndexWithinTx: last.logIndexWithinTx,
         };
+        if (
+          afterLog &&
+          next.blockNumber === afterLog.blockNumber &&
+          next.txIndexWithinBlock === afterLog.txIndexWithinBlock &&
+          next.logIndexWithinTx === afterLog.logIndexWithinTx
+        ) break;
+        afterLog = next;
         if (logs.length < PAGE) break;
       }
 

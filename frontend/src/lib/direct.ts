@@ -148,7 +148,7 @@ export async function loadWallTexts(wall: Fr, force = false): Promise<Map<number
     const tag = await noteTag(wall);
     let afterLog: Record<string, unknown> | null = null;
     try {
-      for (let page = 0; page < 40; page++) {
+      while (true) {
         const tagQuery = afterLog ? { tag, afterLog } : tag;
         const res = await fetch(NODE_URL, {
           method: "POST",
@@ -182,11 +182,18 @@ export async function loadWallTexts(wall: Fr, force = false): Promise<Map<number
         }
         const last = logs[logs.length - 1];
         if (!last || last.blockNumber === undefined) break;
-        afterLog = {
+        const next = {
           blockNumber: last.blockNumber,
           txIndexWithinBlock: last.txIndexWithinBlock,
           logIndexWithinTx: last.logIndexWithinTx,
         };
+        if (
+          afterLog &&
+          next.blockNumber === afterLog.blockNumber &&
+          next.txIndexWithinBlock === afterLog.txIndexWithinBlock &&
+          next.logIndexWithinTx === afterLog.logIndexWithinTx
+        ) break;
+        afterLog = next;
         if (logs.length < 20) break;
       }
       console.info(`[onwallz] notes read for ${key.slice(0, 10)}…: ${texts.size}`);
@@ -239,7 +246,7 @@ export async function loadReplyTexts(wall: Fr, force = false): Promise<Map<strin
   const texts = new Map<string, string>();
   let afterLog: Record<string, unknown> | null = null;
   try {
-    for (let page = 0; page < 40; page++) {
+    while (true) {
       const tagQuery = afterLog ? { tag, afterLog } : tag;
       const res = await fetch(NODE_URL, {
         method: "POST",

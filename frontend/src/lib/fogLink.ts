@@ -59,7 +59,7 @@ function decodePacked(value: bigint): string {
 async function logsForTag(tag: string): Promise<Log[]> {
   const out: Log[] = [];
   let afterLog: Record<string, unknown> | null = null;
-  for (let page = 0; page < 40; page++) {
+  while (true) {
     const query = afterLog ? { tag, afterLog } : tag;
     const res = await fetch(NODE_URL, {
       method: "POST",
@@ -77,11 +77,18 @@ async function logsForTag(tag: string): Promise<Log[]> {
     if (logs.length === 0) break;
     out.push(...logs);
     const last = logs[logs.length - 1];
-    afterLog = {
+    const next = {
       blockNumber: last.blockNumber,
       txIndexWithinBlock: last.txIndexWithinBlock,
       logIndexWithinTx: last.logIndexWithinTx,
     };
+    if (
+      afterLog &&
+      next.blockNumber === afterLog.blockNumber &&
+      next.txIndexWithinBlock === afterLog.txIndexWithinBlock &&
+      next.logIndexWithinTx === afterLog.logIndexWithinTx
+    ) break;
+    afterLog = next;
     if (logs.length < PAGE) break;
   }
   return out;

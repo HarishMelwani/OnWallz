@@ -134,7 +134,7 @@ unconstrained fn test_author_can_tombstone_and_text_is_kept() {
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
-    env.call_private(bob, OnWallz::at(address).write([3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 3, 61, n, len));
+    env.call_private(bob, OnWallz::at(address).write([0x030201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 3, 61, n, len));
 
     let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
     env.call_private(bob, OnWallz::at(address).tombstone(wall, post_id, 61));
@@ -270,4 +270,37 @@ unconstrained fn test_label_length_does_not_change_the_node_derivation() {
     env.call_private(alice, OnWallz::at(address).create(PACKED_FOGNAME1, 8));
     let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_FOGNAME1, 8));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_FOGNAME1, 8));
+}
+
+#[test(should_fail)]
+unconstrained fn test_nonzero_padding_is_refused() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    // length says one byte, but field 1 carries a byte no reader would render
+    let mut text = [0; 32];
+    text[0] = 0x41;
+    text[1] = 0x42;
+    env.call_private(bob, OnWallz::at(address).write(text, 1, 41, n, len));
+}
+
+#[test]
+unconstrained fn test_exactly_992_bytes_is_accepted() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1; 32], 992, 42, n, len));
+    assert(env.view_public(OnWallz::at(address).notes(wall)) == 1);
+    assert(env.view_public(OnWallz::at(address).post_len_at(wall, 0)) == 992);
+}
+
+#[test(should_fail)]
+unconstrained fn test_own_ninth_wall_is_still_refused() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    // Nine walls: the ownership getter returns up to 10, and every one must be inspected.
+    for i in 1..10 {
+        env.call_private(alice, OnWallz::at(address).create(i as Field, 1));
+    }
+    env.call_private(alice, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 43, 9, 1));
 }

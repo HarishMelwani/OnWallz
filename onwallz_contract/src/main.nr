@@ -17,7 +17,7 @@ pub contract OnWallz {
         keys::getters::get_public_keys,
         macros::{
             events::event,
-            functions::{external, initializer, only_self, view},
+            functions::{external, initializer, internal, only_self, view},
             notes::note,
             storage::storage,
         },
@@ -136,6 +136,27 @@ pub contract OnWallz {
         fog_registry: PublicImmutable<AztecAddress, Context>,
     }
 
+    /// Text is packed 31 bytes per field, right-aligned: a one-byte chunk is a small
+    /// integer. Canonical means every field past the last used one is zero, and the
+    /// boundary field fits inside its chunk (no extra leading bytes).
+    #[internal("private")]
+    fn assert_canonical_text(text: [Field; MAX_FIELDS], length: u32) {
+        let boundary = (length + 30) / 31;
+        for i in 0..MAX_FIELDS {
+            if i >= boundary {
+                assert(text[i] == 0, "nonzero padding");
+            }
+        }
+        let chunk = length - (boundary - 1) * 31;
+        let bytes: [u8; 32] = text[boundary - 1].to_be_bytes();
+        let first_used = 32 - chunk;
+        for k in 0..32 {
+            if k < first_used {
+                assert(bytes[k] == 0, "nonzero padding");
+            }
+        }
+    }
+
     #[external("public")]
     #[initializer]
     fn constructor(fog_registry: AztecAddress) {
@@ -185,6 +206,7 @@ pub contract OnWallz {
         assert(length as u32 <= MAX_FIELDS * 31, "text too long");
         assert(name_len > 0, "username required");
         assert(name_len as u32 <= 15, "username too long");
+        self.internal.assert_canonical_text(text, length as u32);
         let wall = poseidon2_hash([name, name_len as Field, DOMAIN_WALL]);
 
         let me = self.msg_sender();
@@ -192,7 +214,9 @@ pub contract OnWallz {
         // Your own wall is your own front door: writing on it would be a self-post.
         // Ownership is read from your private notes, so the check reveals nothing.
         let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
-        for i in 0..8 {
+        // get_notes returns up to MAX_NOTES_PER_PAGE (10). Inspecting fewer would let a
+        // wallet with many walls slip past its own-wall check, or fail to reply.
+        for i in 0..10 {
             if i < owned.len() {
                 assert(
                     owned.get_unchecked(i).note.name != wall,
@@ -287,7 +311,7 @@ pub contract OnWallz {
         let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
         let mut owned = false;
         // Fixed bound: loop limits must be compile-time constants.
-        for i in 0..8 {
+        for i in 0..10 {
             if i < notes.len() {
                 if notes.get_unchecked(i).note.name == wall {
                     owned = true;

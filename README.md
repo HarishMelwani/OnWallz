@@ -27,7 +27,10 @@ There is no signup, no email, no profile, no feed algorithm, no company holding 
 
 ## Walls and Fog Names
 
-A wall name is yours to choose. `@alice123` is a perfectly good wall.
+A wall name is yours to choose. `@alice123` is a perfectly good wall. Names are
+canonical on chain: letters are lowercase, so `@Alice` and `@alice` are the same wall, and
+only `a-z`, `0-9` and `_` are allowed. Spaces and other symbols are refused, and the
+stored display name is the lowercase form.
 
 Fog is optional and additive. From your own wall you can link a `.fog` name you hold, and
 the wall shows a **FogVerified** badge for it. Linking is enforced on chain: the private

@@ -222,8 +222,8 @@ unconstrained fn test_the_wall_tag_matches_the_client_derivation() {
 unconstrained fn test_owner_links_a_fog_name() {
     let (mut env, alice, _bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
-    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
-    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).create(0x686172697368, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x686172697368, 6));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
     env.call_private(alice, OnWallz::at(address).unlink_fog(wall));
 }
@@ -232,8 +232,8 @@ unconstrained fn test_owner_links_a_fog_name() {
 unconstrained fn test_a_stranger_cannot_link_a_fog_name() {
     let (mut env, alice, bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
-    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
-    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).create(0x686172697368, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x686172697368, 6));
     env.call_private(bob, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
@@ -241,16 +241,16 @@ unconstrained fn test_a_stranger_cannot_link_a_fog_name() {
 unconstrained fn test_cannot_link_a_fog_name_owned_by_another_account() {
     let (mut env, alice, bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, bob.to_field(), META_VALID));
-    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
-    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).create(0x686172697368, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x686172697368, 6));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
 #[test(should_fail)]
 unconstrained fn test_cannot_link_an_unregistered_fog_name() {
     let (mut env, alice, _bob, address, _fog) = setup();
-    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
-    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).create(0x686172697368, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x686172697368, 6));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
@@ -258,8 +258,8 @@ unconstrained fn test_cannot_link_an_unregistered_fog_name() {
 unconstrained fn test_cannot_link_an_expired_fog_name() {
     let (mut env, alice, _bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_EXPIRED));
-    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
-    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).create(0x686172697368, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x686172697368, 6));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
@@ -267,8 +267,8 @@ unconstrained fn test_cannot_link_an_expired_fog_name() {
 unconstrained fn test_label_length_does_not_change_the_node_derivation() {
     let (mut env, alice, _bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_FOGNAME1, alice.to_field(), META_VALID));
-    env.call_private(alice, OnWallz::at(address).create(PACKED_FOGNAME1, 8));
-    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_FOGNAME1, 8));
+    env.call_private(alice, OnWallz::at(address).create(0x666f676e616d6531, 8));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x666f676e616d6531, 8));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_FOGNAME1, 8));
 }
 
@@ -355,4 +355,37 @@ unconstrained fn test_short_reply_refuses_more_than_31_bytes() {
     env.call_private(bob, OnWallz::at(address).write([9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 45, n, len));
     let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
     env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 1, 32));
+}
+
+#[test]
+unconstrained fn test_uppercase_and_lowercase_are_the_same_wall() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    let lower: Field = 0x616c696365; // alice
+    let upper: Field = 0x416c696365; // Alice
+    assert(env.view_public(OnWallz::at(address).wall_id(upper, 5)) == env.view_public(OnWallz::at(address).wall_id(lower, 5)));
+    env.call_private(alice, OnWallz::at(address).create(upper, 5));
+    let wall = env.view_public(OnWallz::at(address).wall_id(lower, 5));
+    assert(env.view_public(OnWallz::at(address).is_claimed(wall)), "canonical wall created");
+    assert(env.view_public(OnWallz::at(address).name_of(wall)) == lower, "stored lowercase");
+}
+
+#[test]
+unconstrained fn test_uppercase_write_reaches_the_lowercase_wall() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    env.call_private(alice, OnWallz::at(address).create(0x616c696365, 5));
+    let wall = env.view_public(OnWallz::at(address).wall_id(0x616c696365, 5));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 46, 0x416c696365, 5));
+    assert(env.view_public(OnWallz::at(address).notes(wall)) == 1);
+}
+
+#[test(should_fail)]
+unconstrained fn test_spaces_are_refused_in_a_name() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    env.call_private(alice, OnWallz::at(address).create(0x616c20696365, 6)); // "al ice"
+}
+
+#[test(should_fail)]
+unconstrained fn test_symbols_are_refused_in_a_name() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    env.call_private(alice, OnWallz::at(address).create(0x616c2d696365, 6)); // "al-ice"
 }

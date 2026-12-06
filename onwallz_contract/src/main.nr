@@ -11,6 +11,31 @@
 ///   - The enqueued public call `_publish` receives (wall, text, length, nonce, key).
 ///     None of those is a person, and none can be turned back into one without the
 ///     author's secret nullifier key.
+/// Canonical username: ASCII lowercase letters, digits and underscore, 1 to 15 bytes.
+/// Uppercase is folded, so `Alice` and `alice` are the same wall. Spaces and any other
+/// byte are refused. The field is right-aligned, so leading zero bytes are padding.
+fn normalize_name(name: Field, len: u8) -> Field {
+    assert(len > 0, "username required");
+    assert(len as u32 <= 15, "username too long");
+    let n = len as u32;
+    let bytes: [u8; 32] = name.to_be_bytes();
+    let mut out: Field = 0;
+    for i in 0..32 {
+        let mut b = bytes[i];
+        if i < 32 - n {
+            assert(b == 0, "nonzero padding");
+        } else {
+            if b >= 65 & b <= 90 {
+                b = b + 32;
+            }
+            let ok = (b >= 97 & b <= 122) | (b >= 48 & b <= 57) | (b == 95);
+            assert(ok, "letters, digits and underscore only");
+        }
+        out = out * 256 + b as Field;
+    }
+    out
+}
+
 #[aztec::macros::aztec]
 pub contract OnWallz {
         use aztec::{
@@ -187,9 +212,8 @@ pub contract OnWallz {
     /// your wallet, so the chain learns that a name is taken, never by which wallet.
     #[external("private")]
     fn create(name: Field, len: u8) {
-        assert(len > 0, "username required");
-        assert(len as u32 <= 15, "username too long");
-        let wall = poseidon2_hash([name, len as Field, DOMAIN_WALL]);
+        let canonical = crate::normalize_name(name, len);
+        let wall = poseidon2_hash([canonical, len as Field, DOMAIN_WALL]);
         let me = self.msg_sender();
 
         // One wall per wallet. The secret is derived from the account, so the same wallet
@@ -198,8 +222,8 @@ pub contract OnWallz {
         let secret = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
         self.context.push_nullifier_unsafe(poseidon2_hash([secret, DOMAIN_ONE_WALL]));
 
-        self.storage.names.at(me).insert(NameNote { name: wall, handle: name }).deliver(MessageDelivery::onchain_constrained());
-        self.enqueue(OnWallz::at(self.address)._create(wall, name));
+        self.storage.names.at(me).insert(NameNote { name: wall, handle: canonical }).deliver(MessageDelivery::onchain_constrained());
+        self.enqueue(OnWallz::at(self.address)._create(wall, canonical));
     }
 
     #[external("public")]
@@ -229,8 +253,7 @@ pub contract OnWallz {
         assert(nonce != 0, "nonce required");
         assert(length > 0, "text required");
         assert(length as u32 <= MAX_FIELDS * 31, "text too long");
-        assert(name_len > 0, "username required");
-        assert(name_len as u32 <= 15, "username too long");
+        let name = crate::normalize_name(name, name_len);
         self.internal.assert_canonical_text(text, length as u32);
         let wall = poseidon2_hash([name, name_len as Field, DOMAIN_WALL]);
 
@@ -272,8 +295,7 @@ pub contract OnWallz {
         assert(nonce != 0, "nonce required");
         assert(length > 0, "text required");
         assert(length as u32 <= 31, "short note is 31 bytes at most");
-        assert(name_len > 0, "username required");
-        assert(name_len as u32 <= 15, "username too long");
+        let name = crate::normalize_name(name, name_len);
         self.internal.assert_canonical_short(text, length as u32);
         let wall = poseidon2_hash([name, name_len as Field, DOMAIN_WALL]);
         let me = self.msg_sender();
@@ -484,9 +506,8 @@ pub contract OnWallz {
     #[external("public")]
     #[view]
     fn wall_id(name: Field, len: u8) -> Field {
-        assert(len > 0, "username required");
-        assert(len as u32 <= 15, "username too long");
-        poseidon2_hash([name, len as Field, DOMAIN_WALL])
+        let canonical = crate::normalize_name(name, len);
+        poseidon2_hash([canonical, len as Field, DOMAIN_WALL])
     }
 
     /// Byte length of a note. The text itself is in the wall's tagged log.

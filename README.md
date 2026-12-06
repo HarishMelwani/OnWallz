@@ -30,11 +30,15 @@ There is no signup, no email, no profile, no feed algorithm, no company holding 
 A wall name is yours to choose. `@alice123` is a perfectly good wall.
 
 Fog is optional and additive. From your own wall you can link a `.fog` name you hold, and
-the wall shows a **FogVerified** badge for it. The private half of `link_fog` proves you own
-the wall and records your address as the claimant; the contract does not call Fog. Readers
-do: the client resolves the label on Fog and only shows the badge while Fog still names the
-claimant as the owner. A link is an event, so it costs one log, and it stops showing the
-moment the name transfers or expires.
+the wall shows a **FogVerified** badge for it. Linking is enforced on chain: the private
+half proves you own the wall, then reads the Fog registry's public `owners` and `names`
+entries for the label at the anchor block, through the historical public storage oracle.
+The transaction is refused unless the registry names the sending wallet as the holder and
+the lease has not expired. No call into Fog is made, so wallets do not have to simulate a
+third contract.
+
+A link is an event, so it costs one log. Readers still resolve the label against Fog when
+they render, which means the badge disappears if the name later transfers or expires.
 
 The wall fetches the connected wallet's primary `.fog` name and offers it with a single
 link button, so there is no label to type. A verified wall turns its `@handle` green

@@ -21,11 +21,13 @@ pub contract OnWallz {
             notes::note,
             storage::storage,
         },
+        history::storage::public_storage_historical_read,
         messages::delivery::MessageDelivery,
         note::{note_getter_options::NoteGetterOptions, note_viewer_options::NoteViewerOptions},
         protocol::{
             address::AztecAddress,
             hash::{compute_log_tag, poseidon2_hash, poseidon2_hash_with_separator},
+            storage::map::derive_storage_slot_in_map,
             traits::{Packable, ToField},
         },
         state_vars::{Map, Owned, PrivateSet, PublicImmutable, PublicMutable},
@@ -37,13 +39,18 @@ pub contract OnWallz {
     // Every note log is tagged with its wall, so a client reads one wall's notes
     // without scanning every note on the contract. The client uses the same domain.
     global DOM_SEP_WALL_NOTES: u32 = 0x574c4e54;
+    // Fog Names v8 hashes a label with its own separators, and stores holders in the
+    // `owners` map at storage slot 9 (names meta lives at 8). Both are pinned so the
+    // private half can prove Fog ownership from public state.
+    global DOMAIN_FOG_LABEL: Field = 0x414e535f4c4142454c5f5631;
+    global DOMAIN_FOG_NODE: Field = 0x414e535f4e4f44455f5631;
+    global FOG_NAMES_SLOT: Field = 8;
+    global FOG_OWNERS_SLOT: Field = 9;
 
-    /// A note is up to 32 fields of 31 bytes each, so 992 bytes of text. Notes that fit
-    /// in three fields (93 bytes) keep their text in public storage; longer ones put it
-    /// in the PostedLong event and keep only a digest in state, which is what makes long
-    /// text cheap.
+    /// A note is up to 32 fields of 31 bytes each, so 992 bytes of text. Every note takes
+    /// the same path: the text is a public log tagged with the wall, and state keeps only
+    /// its length and metadata.
     global MAX_FIELDS: u32 = 32;
-    global STORED_BYTES: u32 = 93;
 
     /// A note was published. Carries no author information.
     #[event]
@@ -125,11 +132,15 @@ pub contract OnWallz {
         replied: Map<Field, PublicImmutable<bool, Context>, Context>,
         // post id -> the owner's reply text
         reply_text: Map<Field, PublicMutable<Field, Context>, Context>,
+        // The Fog registry this deployment checks against, fixed at construction.
+        fog_registry: PublicImmutable<AztecAddress, Context>,
     }
 
-    #[external("private")]
+    #[external("public")]
     #[initializer]
-    fn constructor() {}
+    fn constructor(fog_registry: AztecAddress) {
+        self.storage.fog_registry.initialize(fog_registry);
+    }
 
     /// Create your own wall. The name must be free.
     ///
@@ -415,6 +426,25 @@ pub contract OnWallz {
             }
         }
         assert(owned, "only the wall owner can link a name");
+
+        // Enforce Fog ownership on chain, without calling Fog: read its public state at
+        // the anchor block and prove membership. The transaction only succeeds when the
+        // registry's holder for this label is the wallet sending it.
+        let label_key = poseidon2_hash_with_separator([label_len as Field, label], DOMAIN_FOG_LABEL);
+        let node = poseidon2_hash_with_separator([0, label_key], DOMAIN_FOG_NODE);
+        let header = self.context.get_anchor_block_header();
+        let fog = self.storage.fog_registry.read();
+
+        let owner_slot = derive_storage_slot_in_map(FOG_OWNERS_SLOT, node);
+        let owner = public_storage_historical_read(header, owner_slot, fog);
+        assert(owner != 0, "that name is not registered");
+        assert(owner == me.to_field(), "that name belongs to another account");
+
+        let meta_slot = derive_storage_slot_in_map(FOG_NAMES_SLOT, node);
+        let meta = public_storage_historical_read(header, meta_slot, fog);
+        let expires_at = ((meta as u128) >> 64) as u64;
+        assert(expires_at > header.timestamp(), "that name has expired");
+
         self.enqueue(OnWallz::at(self.address)._link_fog(wall, label, label_len, me.to_field()));
     }
 
@@ -422,9 +452,7 @@ pub contract OnWallz {
     #[only_self]
     fn _link_fog(wall: Field, label: Field, label_len: u8, claimant: Field) {
         assert(self.storage.exists.at(wall).read(), "no such wall");
-        // The contract records the claim and leaves the verification to readers, who can
-        // see Fog. That keeps a link as cheap and as ordinary as a write, and wallet
-        // support does not depend on simulating a third contract.
+        // The private half proved the registry names this claimant as the holder.
         self.emit(FogLinked { wall, claimant, label });
     }
 

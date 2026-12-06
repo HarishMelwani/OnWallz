@@ -1,11 +1,21 @@
 use aztec::protocol::address::AztecAddress;
 use aztec::test::helpers::test_environment::TestEnvironment;
 use onwallz_contract::OnWallz;
+use fog_mock::FogMock;
+use aztec::protocol::traits::ToField;
 
 global PACKED_HARISH: Field = 184424648671776712915072915417628952194365578892730051071736168824505892864;
+// Fog v8 node for "harish", computed with the Fog SDK.
+global NODE_HARISH: Field = 2169237630768016454077658086689784989111866322637566900594493712904378372362;
+// NameMeta packing: generation in low 32 bits, expires_at at bit 64.
+global META_VALID: Field = 0xffffffff0000000000000001;
+global META_EXPIRED: Field = 0x000000000000000000000001;
+global PACKED_FOGNAME1: Field = 180987282950827031205706245005933535578089120011216753538322663131433664512;
+global NODE_FOGNAME1: Field = 18905494432324261823279010894261710115773739210606807426475200927726155826196;
 
 unconstrained fn setup() -> (
     TestEnvironment,
+    AztecAddress,
     AztecAddress,
     AztecAddress,
     AztecAddress,
@@ -14,10 +24,13 @@ unconstrained fn setup() -> (
     let deployer = env.create_light_account();
     let alice = env.create_light_account();
     let bob = env.create_light_account();
+    let fog = env
+        .deploy("@fog_mock/FogMock")
+        .with_public_initializer(deployer, FogMock::interface().constructor());
     let address = env
         .deploy("@onwallz_contract/OnWallz")
-        .with_private_initializer(deployer, OnWallz::interface().constructor());
-    (env, alice, bob, address)
+        .with_public_initializer(deployer, OnWallz::interface().constructor(fog));
+    (env, alice, bob, address, fog)
 }
 
 fn name_of_harish() -> (Field, u8) {
@@ -26,7 +39,7 @@ fn name_of_harish() -> (Field, u8) {
 
 #[test]
 unconstrained fn test_create_makes_an_empty_wall() {
-    let (mut env, alice, _bob, address) = setup();
+    let (mut env, alice, _bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
 
@@ -39,7 +52,7 @@ unconstrained fn test_create_makes_an_empty_wall() {
 
 #[test(should_fail)]
 unconstrained fn test_a_name_can_only_be_created_once() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     env.call_private(alice, OnWallz::at(address).create(n, len));
     env.call_private(bob, OnWallz::at(address).create(n, len));
@@ -47,14 +60,14 @@ unconstrained fn test_a_name_can_only_be_created_once() {
 
 #[test(should_fail)]
 unconstrained fn test_cannot_write_on_a_wall_that_does_not_exist() {
-    let (mut env, _alice, bob, address) = setup();
+    let (mut env, _alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 11, n, len));
 }
 
 #[test(should_fail)]
 unconstrained fn test_owner_cannot_write_on_their_own_wall() {
-    let (mut env, alice, _bob, address) = setup();
+    let (mut env, alice, _bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     env.call_private(alice, OnWallz::at(address).create(n, len));
     env.call_private(alice, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 12, n, len));
@@ -62,7 +75,7 @@ unconstrained fn test_owner_cannot_write_on_their_own_wall() {
 
 #[test]
 unconstrained fn test_a_stranger_writes_anonymously() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -77,7 +90,7 @@ unconstrained fn test_a_stranger_writes_anonymously() {
 
 #[test]
 unconstrained fn test_a_note_records_block_time() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -89,7 +102,7 @@ unconstrained fn test_a_note_records_block_time() {
 
 #[test]
 unconstrained fn test_owner_replies_on_their_wall() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -105,7 +118,7 @@ unconstrained fn test_owner_replies_on_their_wall() {
 
 #[test(should_fail)]
 unconstrained fn test_stranger_cannot_reply_as_the_owner() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -117,7 +130,7 @@ unconstrained fn test_stranger_cannot_reply_as_the_owner() {
 
 #[test]
 unconstrained fn test_author_can_tombstone_and_text_is_kept() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -132,7 +145,7 @@ unconstrained fn test_author_can_tombstone_and_text_is_kept() {
 
 #[test(should_fail)]
 unconstrained fn test_a_stranger_cannot_tombstone_someone_elses_note() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let carol = env.create_light_account();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
@@ -145,7 +158,7 @@ unconstrained fn test_a_stranger_cannot_tombstone_someone_elses_note() {
 
 #[test]
 unconstrained fn test_activity_log_orders_walls() {
-    let (mut env, _alice, bob, address) = setup();
+    let (mut env, _alice, bob, address, _fog) = setup();
     let carol = env.create_light_account();
     let n1: Field = 0x6f6e65; // "one"
     let l1: u8 = 3;
@@ -170,7 +183,7 @@ unconstrained fn test_activity_log_orders_walls() {
 
 #[test]
 unconstrained fn test_a_long_note_records_its_length_and_writes_no_storage_text() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -186,7 +199,7 @@ unconstrained fn test_a_long_note_records_its_length_and_writes_no_storage_text(
 
 #[test]
 unconstrained fn test_a_short_note_uses_the_same_path_as_a_long_one() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -196,7 +209,7 @@ unconstrained fn test_a_short_note_uses_the_same_path_as_a_long_one() {
 
 #[test]
 unconstrained fn test_the_wall_tag_matches_the_client_derivation() {
-    let (mut env, alice, _bob, address) = setup();
+    let (mut env, alice, _bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
     env.call_private(alice, OnWallz::at(address).create(n, len));
@@ -207,7 +220,8 @@ unconstrained fn test_the_wall_tag_matches_the_client_derivation() {
 
 #[test]
 unconstrained fn test_owner_links_a_fog_name() {
-    let (mut env, alice, _bob, address) = setup();
+    let (mut env, alice, _bob, address, fog) = setup();
+    env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
     env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
     let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
@@ -216,9 +230,44 @@ unconstrained fn test_owner_links_a_fog_name() {
 
 #[test(should_fail)]
 unconstrained fn test_a_stranger_cannot_link_a_fog_name() {
-    let (mut env, alice, bob, address) = setup();
+    let (mut env, alice, bob, address, fog) = setup();
+    env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
     env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
     let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
     env.call_private(bob, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
+#[test(should_fail)]
+unconstrained fn test_cannot_link_a_fog_name_owned_by_another_account() {
+    let (mut env, alice, bob, address, fog) = setup();
+    env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, bob.to_field(), META_VALID));
+    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
+}
+
+#[test(should_fail)]
+unconstrained fn test_cannot_link_an_unregistered_fog_name() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
+}
+
+#[test(should_fail)]
+unconstrained fn test_cannot_link_an_expired_fog_name() {
+    let (mut env, alice, _bob, address, fog) = setup();
+    env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_EXPIRED));
+    env.call_private(alice, OnWallz::at(address).create(PACKED_HARISH, 6));
+    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_HARISH, 6));
+    env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
+}
+
+#[test]
+unconstrained fn test_label_length_does_not_change_the_node_derivation() {
+    let (mut env, alice, _bob, address, fog) = setup();
+    env.call_public(alice, FogMock::at(fog).set(NODE_FOGNAME1, alice.to_field(), META_VALID));
+    env.call_private(alice, OnWallz::at(address).create(PACKED_FOGNAME1, 8));
+    let wall = env.view_public(OnWallz::at(address).wall_id(PACKED_FOGNAME1, 8));
+    env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_FOGNAME1, 8));
+}

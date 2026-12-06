@@ -225,6 +225,17 @@ export function fromField(field: Fr): string {
 export const MAX_TEXT_BYTES = 992;
 export const STORED_TEXT_BYTES = 93;
 
+/**
+ * Fog packs a label left-aligned in a 31-byte field, unlike our own wall names. The
+ * registry node only matches when the field is identical, so labels get their own packer.
+ */
+export function packFogLabel(label: string): Fr {
+  const bytes = enc.encode(label).slice(0, 31);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const padded = hex + "00".repeat(31 - bytes.length);
+  return Fr.fromString(`0x${padded}`);
+}
+
 export function packText(text: string): { fields: Fr[]; length: number } {
   const bytes = enc.encode(text).slice(0, MAX_TEXT_BYTES);
   const fields: Fr[] = [];
@@ -425,11 +436,11 @@ export async function linkFog(wall: string, label: string, from: string) {
     );
   }
   if (gate.kind === "error") throw new Error(`could not ask Fog right now: ${gate.message}`);
-  const packedLabel = packText(clean);
+  const packedLabel = packFogLabel(clean);
   const c = await contract();
   const sender = AztecAddress.fromStringUnsafe(from);
   const wallField = await wallKey(wall, from);
-  const call = c.methods.link_fog(wallField, packedLabel.fields[0], packedLabel.length);
+  const call = c.methods.link_fog(wallField, packedLabel, clean.length);
   console.info("[onwallz] link: simulating", {
     wall: wallField.toString(),
     label: clean,

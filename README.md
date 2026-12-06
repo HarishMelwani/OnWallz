@@ -69,7 +69,7 @@ Concretely:
 fn write(text, length, nonce, name, name_len) { ... enqueue(_publish(...)) }
 
 // public: receives no address, no key, no tag
-fn _publish(wall, text, length, nonce, key, name) { ... }
+fn _publish(wall, text, length, nonce, key) { ... }
 ```
 
 The public half is the only part the world sees, and it is given a wall, some text, a random nonce and a hiding commitment. None of those is a person.

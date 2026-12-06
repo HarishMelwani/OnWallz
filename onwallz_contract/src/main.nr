@@ -8,9 +8,9 @@
 /// How the author of a note stays hidden:
 ///   - `write` runs privately. The self-post check and the daily-limit nullifier are
 ///     computed inside the proof, so neither becomes public information.
-///   - The enqueued public call `_publish` receives (wall, text, length, nonce, key,
-///     name). None of those is a person, and none can be turned back into one without
-///     the author's secret nullifier key.
+///   - The enqueued public call `_publish` receives (wall, text, length, nonce, key).
+///     None of those is a person, and none can be turned back into one without the
+///     author's secret nullifier key.
 #[aztec::macros::aztec]
 pub contract OnWallz {
         use aztec::{
@@ -119,7 +119,9 @@ pub contract OnWallz {
         post_len: Map<Field, PublicMutable<u16, Context>, Context>,
         // post id -> wall it was written on
         post_wall: Map<Field, PublicImmutable<Field, Context>, Context>,
-        // post id -> public nonce (random, chosen by the author)
+        // post id -> the author's public nonce. The contract never reads it: it is stored
+        // so the author can rebuild post_key and tombstone from any device, and so a
+        // reader can recover the time from old notes. Do not delete it as "unused".
         post_nonce: Map<Field, PublicImmutable<Field, Context>, Context>,
         // post id -> H(author secret, wall, nonce). Only the author can reproduce it.
         post_key: Map<Field, PublicImmutable<Field, Context>, Context>,
@@ -258,7 +260,7 @@ pub contract OnWallz {
         // Public key for this post: only the author can reproduce it, which is what
         // lets them tombstone later without revealing who they are.
         let key = poseidon2_hash([secret, wall, nonce]);
-        self.enqueue(OnWallz::at(self.address)._publish(wall, text, length, nonce, key, name));
+        self.enqueue(OnWallz::at(self.address)._publish(wall, text, length, nonce, key));
     }
 
     /// Write a short note, at most 31 bytes, in one field.
@@ -327,7 +329,6 @@ pub contract OnWallz {
         length: u16,
         nonce: Field,
         key: Field,
-        name: Field,
     ) {
         assert(self.storage.exists.at(wall).read(), "no such wall");
         let count = self.storage.post_count.at(wall).read();
@@ -581,12 +582,12 @@ pub contract OnWallz {
         let expires_at = ((meta as u128) >> 64) as u64;
         assert(expires_at > header.timestamp(), "that name has expired");
 
-        self.enqueue(OnWallz::at(self.address)._link_fog(wall, label, label_len, me.to_field()));
+        self.enqueue(OnWallz::at(self.address)._link_fog(wall, label, me.to_field()));
     }
 
     #[external("public")]
     #[only_self]
-    fn _link_fog(wall: Field, label: Field, label_len: u8, claimant: Field) {
+    fn _link_fog(wall: Field, label: Field, claimant: Field) {
         assert(self.storage.exists.at(wall).read(), "no such wall");
         // The private half proved the registry names this claimant as the holder.
         self.emit(FogLinked { wall, claimant, label });

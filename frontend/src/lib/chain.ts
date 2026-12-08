@@ -431,8 +431,8 @@ export async function writeOnWall(
   return nonce.toString();
 }
 
-/** Withdraw one of your own notes. The nonce is the proof; no address is revealed. */
-export async function tombstoneNote(wall: string, postId: string, nonce: string, from: string) {
+/** Build and simulate a withdraw. Succeeds only for the note's author. */
+export async function simulateTombstone(wall: string, postId: string, nonce: string, from: string) {
   const c = await contract();
   const sender = AztecAddress.fromStringUnsafe(from);
   const key = await wallKey(wall, from);
@@ -442,7 +442,14 @@ export async function tombstoneNote(wall: string, postId: string, nonce: string,
   } catch (err) {
     throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
   }
-  return call.send({ from: sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
+  return { call, sender };
+}
+
+/** Send a withdraw that has already simulated cleanly. */
+export async function sendTombstone(
+  prepared: Awaited<ReturnType<typeof simulateTombstone>>,
+) {
+  return prepared.call.send({ from: prepared.sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
 }
 
 /** Link a .fog name to a wall you own. The contract records the claim; clients verify it against Fog. */

@@ -11,7 +11,6 @@ import { Deploy } from "./components/Deploy";
 import { InAppWallet } from "./components/InAppWallet";
 import { useVerifiedHandle } from "./lib/verifiedWalls";
 import { Feed } from "./components/Feed";
-import { forgetNote, rememberNote } from "./lib/mine";
 
 type Route =
   | { name: "home" }
@@ -302,9 +301,7 @@ export default function App() {
       const chain = await import("./lib/chain");
       console.info("[onwallz] write: resolving wall", wall);
       const before = (await chain.readWall(wall, wallet.address)).length;
-      const nonce = await chain.writeOnWall(wall, text, wallet.address, identity, long);
-      // Remember the public nonce so this browser can offer "withdraw" later.
-      rememberNote({ wall, id: "", index: -1, nonce });
+      await chain.writeOnWall(wall, text, wallet.address, identity, long);
 
       // The transaction is submitted, not proven-in-page. Poll the chain briefly so
       // the note appears the moment it is actually readable, without a manual reload.
@@ -312,11 +309,7 @@ export default function App() {
         await new Promise((r) => setTimeout(r, 2000));
         try {
           const rows = await chain.readWall(wall, wallet.address);
-          if (rows.length > before) {
-            const row = rows.find((r) => BigInt(r.nonce) === BigInt(nonce));
-            if (row) rememberNote({ wall, id: row.id, index: row.index, nonce });
-            break;
-          }
+          if (rows.length > before) break;
         } catch {
           // transient read error: keep waiting
         }
@@ -352,10 +345,17 @@ export default function App() {
 
   async function withdraw(wall: string, postId: string, nonce: string): Promise<string | null> {
     if (wallet.status !== "connected" || !wallet.address) return "connect your wallet to withdraw";
+    const chain = await import("./lib/chain");
+    let prepared: Awaited<ReturnType<typeof chain.simulateTombstone>>;
     try {
-      const chain = await import("./lib/chain");
-      await chain.tombstoneNote(wall, postId, nonce, wallet.address);
-      forgetNote(wall, postId, nonce);
+      prepared = await chain.simulateTombstone(wall, postId, nonce, wallet.address);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return /not your post/i.test(message) ? "only the author can withdraw this note" : message;
+    }
+    if (!window.confirm("Withdraw this note? The text stays on chain, but walls and feeds stop showing it.")) return null;
+    try {
+      await chain.sendTombstone(prepared);
       setRefreshKey((k) => k + 1);
       setToast("note withdrawn");
       return null;

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Snapshot } from "../lib/types";
 import { canWrite, normAddress, postsFor } from "../lib/store";
-import { isMine } from "../lib/mine";
 import { timeAgo, untilTomorrow } from "../lib/format";
 import { Sigil } from "./Sigil";
 import { Composer } from "./Composer";
@@ -355,14 +354,13 @@ export function Wall({
                   <div className="text">{p.text}</div>
                 )}
 
-                {walletConnected && !!p.nonce && isMine(handle, p.id, p.nonce) && !p.deleted && (
+                {walletConnected && !!p.nonce && !p.deleted && (
                   <button
                     type="button"
                     className="btn ghost sm"
                     style={{ marginTop: 10 }}
                     disabled={busy}
                     onClick={async () => {
-                      if (!window.confirm("Withdraw this note? The text stays on chain, but walls and feeds stop showing it.")) return;
                       setBusy(true);
                       setError(null);
                       try {

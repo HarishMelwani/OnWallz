@@ -390,3 +390,107 @@ unconstrained fn test_symbols_are_refused_in_a_name() {
     let (mut env, alice, _bob, address, _fog) = setup();
     env.call_private(alice, OnWallz::at(address).create(0x616c2d696365, 6)); // "al-ice"
 }
+
+#[test(should_fail)]
+unconstrained fn test_a_post_can_only_be_replied_once() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 71, n, len));
+    let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
+    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 1, 1));
+    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 2, 1));
+}
+
+#[test(should_fail)]
+unconstrained fn test_cannot_reply_to_a_post_on_another_wall() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let carol = env.create_light_account();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
+    let bob_wall = env.view_public(OnWallz::at(address).wall_id(0x626f62, 3));
+    env.call_private(carol, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 72, 0x626f62, 3));
+    let bob_post = env.view_public(OnWallz::at(address).post_id_at(bob_wall, 0));
+    // Owner of harish replies using a note that lives on bob's wall.
+    env.call_private(alice, OnWallz::at(address).reply(wall, bob_post, 1, 1));
+}
+
+#[test(should_fail)]
+unconstrained fn test_only_the_owner_can_unlink() {
+    let (mut env, alice, bob, address, fog) = setup();
+    env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(bob, OnWallz::at(address).unlink_fog(wall));
+}
+
+#[test(should_fail)]
+unconstrained fn test_a_note_can_only_be_tombstoned_once() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 73, n, len));
+    let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
+    env.call_private(bob, OnWallz::at(address).tombstone(wall, post_id, 73));
+    env.call_private(bob, OnWallz::at(address).tombstone(wall, post_id, 73));
+}
+
+#[test]
+unconstrained fn test_my_wall_after_creation() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    // The utility view reports the wall a wallet owns, or 0.
+    let mine = env.execute_utility(OnWallz::at(address).my_wall(alice));
+    assert(mine == n, "owner sees the handle");
+    let other = env.execute_utility(OnWallz::at(address).my_wall(bob));
+    assert(other == 0, "a wallet with no wall sees 0");
+}
+
+#[test]
+unconstrained fn test_a_name_of_15_bytes_is_allowed() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    env.call_private(alice, OnWallz::at(address).create(0x6162636465666768696a6b6c6d6e6f, 15));
+}
+
+#[test(should_fail)]
+unconstrained fn test_a_name_of_16_bytes_is_refused() {
+    let (mut env, alice, _bob, address, _fog) = setup();
+    env.call_private(alice, OnWallz::at(address).create(0x6162636465666768696a6b6c6d6e6f70, 16));
+}
+
+#[test]
+unconstrained fn test_short_note_at_31_bytes() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write_short(1, 31, 74, n, len));
+    assert(env.view_public(OnWallz::at(address).notes(wall)) == 1);
+}
+
+#[test]
+unconstrained fn test_long_note_at_32_bytes() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 32, 75, n, len));
+    assert(env.view_public(OnWallz::at(address).notes(wall)) == 1);
+}
+
+#[test]
+unconstrained fn test_short_reply_at_31_bytes() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 76, n, len));
+    let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
+    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 1, 31));
+}

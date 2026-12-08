@@ -416,10 +416,12 @@ export type DirectActivity = {
   text: string;
   mode: number;
   ts: number | null;
+  deleted: boolean;
 };
 
 export async function readActivityDirect(limit: number): Promise<DirectActivity[]> {
   const total = Number((await readPlain("activity_count")).toString());
+  const tombstoned = await loadTombstoned();
   const start = Math.max(0, total - limit);
   const seqs: number[] = [];
   for (let seq = total - 1; seq >= start; seq--) seqs.push(seq);
@@ -449,6 +451,7 @@ export async function readActivityDirect(limit: number): Promise<DirectActivity[
         text,
         mode: 0,
         ts: Number(timeRaw.toString()) > 0 ? Number(timeRaw.toString()) * 1000 : timeOfNonce(nonce),
+        deleted: tombstoned.has(BigInt(id.toString()).toString()),
       } satisfies DirectActivity;
     }),
   );

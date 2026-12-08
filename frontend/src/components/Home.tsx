@@ -400,7 +400,7 @@ export function Home({
           <li>One page per person. Pick a handle.</li>
           <li>Write on anyone&rsquo;s wall but your own.</li>
           <li>One note per wall per day.</li>
-          <li>If the owner replies, you get one more.</li>
+          <li>The owner can reply on their own wall.</li>
           <li>Nobody learns who wrote it, not the owner and not the network.</li>
         </ol>
       </section>

@@ -574,7 +574,7 @@ export async function readWall(wall: string, _from?: string) {
   }));
 }
 export async function readActivity(limit: number, _from?: string) {
-  const rows = await readActivityDirect(limit);
+  const rows = (await readActivityDirect(limit)).filter((it) => !it.deleted);
   return rows.map((it) => ({
     seq: it.seq,
     wall: it.wall,

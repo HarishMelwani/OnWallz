@@ -24,6 +24,8 @@ export type Post = {
   mine?: boolean;
   /** Tombstoned by its author. The text is retained on chain but not shown. */
   deleted?: boolean;
+  /** Public nonce, used to withdraw a note this browser wrote. */
+  nonce?: string;
   replied: boolean;
   replyText?: string;
   repliedAt?: number;

@@ -180,6 +180,7 @@ export function replaceWallPosts(
     ts?: number | null;
     long?: boolean;
     deleted?: boolean;
+    nonce?: string;
   }[],
 ): Snapshot {
   const kept = s.posts.filter((p) => p.wall !== wall);
@@ -196,6 +197,7 @@ export function replaceWallPosts(
     replied: r.replied,
     replyText: r.replyText ?? undefined,
     deleted: r.deleted ?? false,
+    nonce: r.nonce,
   }));
   return { ...s, posts: [...kept, ...fresh] };
 }

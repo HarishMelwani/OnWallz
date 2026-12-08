@@ -11,6 +11,7 @@ import { Deploy } from "./components/Deploy";
 import { InAppWallet } from "./components/InAppWallet";
 import { useVerifiedHandle } from "./lib/verifiedWalls";
 import { Feed } from "./components/Feed";
+import { forgetNote, rememberNote } from "./lib/mine";
 
 type Route =
   | { name: "home" }
@@ -301,7 +302,9 @@ export default function App() {
       const chain = await import("./lib/chain");
       console.info("[onwallz] write: resolving wall", wall);
       const before = (await chain.readWall(wall, wallet.address)).length;
-      await chain.writeOnWall(wall, text, wallet.address, identity, long);
+      const nonce = await chain.writeOnWall(wall, text, wallet.address, identity, long);
+      // Remember the public nonce so this browser can offer "withdraw" later.
+      rememberNote({ wall, id: "", index: -1, nonce });
 
       // The transaction is submitted, not proven-in-page. Poll the chain briefly so
       // the note appears the moment it is actually readable, without a manual reload.
@@ -309,7 +312,11 @@ export default function App() {
         await new Promise((r) => setTimeout(r, 2000));
         try {
           const rows = await chain.readWall(wall, wallet.address);
-          if (rows.length > before) break;
+          if (rows.length > before) {
+            const row = rows.find((r) => BigInt(r.nonce) === BigInt(nonce));
+            if (row) rememberNote({ wall, id: row.id, index: row.index, nonce });
+            break;
+          }
         } catch {
           // transient read error: keep waiting
         }
@@ -341,6 +348,20 @@ export default function App() {
     setRefreshKey((k) => k + 1);
     setToast("replied");
     return null;
+  }
+
+  async function withdraw(wall: string, postId: string, nonce: string): Promise<string | null> {
+    if (wallet.status !== "connected" || !wallet.address) return "connect your wallet to withdraw";
+    try {
+      const chain = await import("./lib/chain");
+      await chain.tombstoneNote(wall, postId, nonce, wallet.address);
+      forgetNote(wall, postId, nonce);
+      setRefreshKey((k) => k + 1);
+      setToast("note withdrawn");
+      return null;
+    } catch (err) {
+      return `could not withdraw: ${err instanceof Error ? err.message : String(err)}`;
+    }
   }
 
   async function linkFogName(handle: string, label: string): Promise<string | null> {
@@ -474,6 +495,7 @@ export default function App() {
             handle={view.handle}
             onWrite={(t, id) => write(view.handle, t, id)}
             onReply={(id, t) => reply(view.handle, id, t)}
+            onWithdraw={(id, nonce) => withdraw(view.handle, id, nonce)}
             onHome={() => go("#/")}
             goCreate={() => go("#/")}
             walletConnected={wallet.status === "connected"}

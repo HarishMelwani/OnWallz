@@ -416,11 +416,27 @@ export async function writeOnWall(
   // Short is the default and the cheaper path; anything over 31 bytes, or a note the
   // user explicitly marked long, takes the 32-field path.
   const useShort = !long && length > 0 && length <= 31;
+  const nonce = randomNonce();
   const call = useShort
-    ? c.methods.write_short(fields[0], length, randomNonce(), packed.fields[0], packed.length)
-    : c.methods.write(fields, length, randomNonce(), packed.fields[0], packed.length);
+    ? c.methods.write_short(fields[0], length, nonce, packed.fields[0], packed.length)
+    : c.methods.write(fields, length, nonce, packed.fields[0], packed.length);
   // Simulate first: it costs nothing and turns an opaque wallet error into the real
   // reason ("no such wall", "your own wall", "already wrote today").
+  try {
+    await call.simulate({ from: sender });
+  } catch (err) {
+    throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
+  }
+  await call.send({ from: sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
+  return nonce.toString();
+}
+
+/** Withdraw one of your own notes. The nonce is the proof; no address is revealed. */
+export async function tombstoneNote(wall: string, postId: string, nonce: string, from: string) {
+  const c = await contract();
+  const sender = AztecAddress.fromStringUnsafe(from);
+  const key = await wallKey(wall, from);
+  const call = c.methods.tombstone(key, Fr.fromString(postId), Fr.fromString(nonce));
   try {
     await call.simulate({ from: sender });
   } catch (err) {
@@ -563,6 +579,8 @@ export async function readWall(wall: string, _from?: string) {
   const data = await readWallDirect(wall);
   return data.posts.map((p) => ({
     index: p.index,
+    id: p.id,
+    nonce: p.nonce,
     text: p.text,
     mode: p.mode,
     tag: p.tag,

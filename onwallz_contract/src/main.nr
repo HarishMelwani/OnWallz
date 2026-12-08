@@ -46,13 +46,13 @@ pub contract OnWallz {
             notes::note,
             storage::storage,
         },
-        history::storage::public_storage_historical_read,
+        context::gas::GasOpts,
         messages::delivery::MessageDelivery,
         note::{note_getter_options::NoteGetterOptions, note_viewer_options::NoteViewerOptions},
         protocol::{
             address::AztecAddress,
+            abis::function_selector::FunctionSelector,
             hash::{compute_log_tag, poseidon2_hash, poseidon2_hash_with_separator},
-            storage::map::derive_storage_slot_in_map,
             traits::{Packable, ToField},
         },
         state_vars::{Map, Owned, PrivateSet, PublicImmutable, PublicMutable},
@@ -68,13 +68,10 @@ pub contract OnWallz {
     global DOM_SEP_WALL_NOTES: u32 = 0x574c4e54;
     // Replies are logged under their own per-wall tag, so their text never sits in state.
     global DOM_SEP_WALL_REPLIES: u32 = 0x57525250;
-    // Fog Names v8 hashes a label with its own separators, and stores holders in the
-    // `owners` map at storage slot 9 (names meta lives at 8). Both are pinned so the
-    // private half can prove Fog ownership from public state.
+    // Fog Names v8 hashes a label into a node with its own separators. These are part
+    // of Fog's interface, not its storage layout, so they outlive a storage upgrade.
     global DOMAIN_FOG_LABEL: Field = 0x414e535f4c4142454c5f5631;
     global DOMAIN_FOG_NODE: Field = 0x414e535f4e4f44455f5631;
-    global FOG_NAMES_SLOT: Field = 8;
-    global FOG_OWNERS_SLOT: Field = 9;
 
     /// A note is up to 32 fields of 31 bytes each, so 992 bytes of text. There are two
     /// payloads: one field for short notes, 32 for long ones. Both emit a public log
@@ -565,10 +562,10 @@ pub contract OnWallz {
 
     /// Link a .fog name to this wall.
     ///
-    /// The private half proves you own the wall. The public half asks the Fog registry
-    /// who holds the name and refuses unless it is the address that sent this call, so
-    /// a caller cannot attach somebody else's name. Nothing here decides what your wall
-    /// is called: `@alice123` may hold `alice.fog`.
+    /// The private half proves you own the wall. The public half asks Fog's own
+    /// `get_name` view who holds the label and refuses unless it is the address that
+    /// sent this call, so a caller cannot attach somebody else's name. Asking Fog
+    /// instead of reading its storage means a Fog upgrade cannot break the check.
     #[external("private")]
     fn link_fog(wall: Field, label: Field, label_len: u8) {
         assert(label_len >= 3, "label too short");
@@ -584,33 +581,29 @@ pub contract OnWallz {
             }
         }
         assert(owned, "only the wall owner can link a name");
-
-        // Enforce Fog ownership on chain, without calling Fog: read its public state at
-        // the anchor block and prove membership. The transaction only succeeds when the
-        // registry's holder for this label is the wallet sending it.
-        let label_key = poseidon2_hash_with_separator([label_len as Field, label], DOMAIN_FOG_LABEL);
-        let node = poseidon2_hash_with_separator([0, label_key], DOMAIN_FOG_NODE);
-        let header = self.context.get_anchor_block_header();
-        let fog = self.storage.fog_registry.read();
-
-        let owner_slot = derive_storage_slot_in_map(FOG_OWNERS_SLOT, node);
-        let owner = public_storage_historical_read(header, owner_slot, fog);
-        assert(owner != 0, "that name is not registered");
-        assert(owner == me.to_field(), "that name belongs to another account");
-
-        let meta_slot = derive_storage_slot_in_map(FOG_NAMES_SLOT, node);
-        let meta = public_storage_historical_read(header, meta_slot, fog);
-        let expires_at = ((meta as u128) >> 64) as u64;
-        assert(expires_at > header.timestamp(), "that name has expired");
-
-        self.enqueue(OnWallz::at(self.address)._link_fog(wall, label, me.to_field()));
+        self.enqueue(OnWallz::at(self.address)._link_fog(wall, label, label_len, me.to_field()));
     }
 
     #[external("public")]
     #[only_self]
-    fn _link_fog(wall: Field, label: Field, claimant: Field) {
+    fn _link_fog(wall: Field, label: Field, label_len: u8, claimant: Field) {
         assert(self.storage.exists.at(wall).read(), "no such wall");
-        // The private half proved the registry names this claimant as the holder.
+        let label_key = poseidon2_hash_with_separator([label_len as Field, label], DOMAIN_FOG_LABEL);
+        let node = poseidon2_hash_with_separator([0, label_key], DOMAIN_FOG_NODE);
+        let fog = self.storage.fog_registry.read();
+        // get_name returns (generation, owner, revision, expires_at).
+        let record = self.context.static_call_public_function(
+            fog,
+            comptime { FunctionSelector::from_signature("get_name(Field)") },
+            [node],
+            GasOpts::default(),
+        );
+        assert(record.len() == 4, "unexpected get_name return");
+        let owner = record[1];
+        let expires_at = record[3];
+        assert(owner != 0, "that name is not registered");
+        assert(owner == claimant, "that name belongs to another account");
+        assert(expires_at as u64 > self.context.timestamp(), "that name has expired");
         self.emit(FogLinked { wall, claimant, label });
     }
 

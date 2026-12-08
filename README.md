@@ -34,11 +34,10 @@ stored display name is the lowercase form.
 
 Fog is optional and additive. From your own wall you can link a `.fog` name you hold, and
 the wall shows a **FogVerified** badge for it. Linking is enforced on chain: the private
-half proves you own the wall, then reads the Fog registry's public `owners` and `names`
-entries for the label at the anchor block, through the historical public storage oracle.
-The transaction is refused unless the registry names the sending wallet as the holder and
-the lease has not expired. No call into Fog is made, so wallets do not have to simulate a
-third contract.
+half proves you own the wall, then the public half asks Fog's own `get_name` view who holds
+the label and refuses unless it is the sending wallet and the lease is live. Asking Fog
+instead of reading its storage means a Fog upgrade cannot break the check, and wallets
+fetch Fog's class from the chain so nothing large is bundled.
 
 A link is an event, so it costs one log. Readers still resolve the label against Fog when
 they render, which means the badge disappears if the name later transfers or expires.

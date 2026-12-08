@@ -13,6 +13,7 @@
  * Every step reports progress so a stuck handshake is visible, not silent.
  */
 import { WalletManager, type WalletProvider } from "@aztec-labs/wallet-sdk/manager";
+import { FOG_REGISTRY } from "./fog";
 import type { Wallet } from "@aztec-labs/aztec.js/wallet";
 import { Fr } from "@aztec-labs/foundation/curves/bn254";
 import {
@@ -125,7 +126,13 @@ function buildManifest() {
   const wall = liveAddress();
   // The sponsored testnet payer is a named contract too, so the wallet prompt still
   // lists only specific addresses.
-  const targets = [wall, FPC_ADDRESS, FEE_JUICE_ADDRESS, hasSponsor() ? SPONSOR_ADDRESS : ""].filter(
+  const targets = [
+    wall,
+    FOG_REGISTRY,
+    FPC_ADDRESS,
+    FEE_JUICE_ADDRESS,
+    hasSponsor() ? SPONSOR_ADDRESS : "",
+  ].filter(
     (a) => typeof a === "string" && a.length > 0,
   );
   // A deploy session must reach protocol registries and publish a class, so it asks

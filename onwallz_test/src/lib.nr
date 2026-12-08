@@ -141,6 +141,7 @@ unconstrained fn test_author_can_tombstone_and_text_is_kept() {
     assert(env.view_public(OnWallz::at(address).is_deleted(post_id)));
 
     assert(env.view_public(OnWallz::at(address).post_len_at(wall, 0)) == 3);
+    assert(env.view_public(OnWallz::at(address).is_deleted(post_id)));
 }
 
 #[test(should_fail)]

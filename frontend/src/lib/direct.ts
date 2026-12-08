@@ -10,7 +10,9 @@ import { Fr } from "@aztec-labs/aztec.js/fields";
 import { AztecAddress } from "@aztec-labs/aztec.js/addresses";
 import { createAztecNodeClient } from "@aztec-labs/aztec.js/node";
 import { poseidon2Hash } from "@aztec-labs/foundation/crypto/poseidon";
-import { deriveStorageSlotInMap } from "@aztec-labs/stdlib/hash";
+import { computeLogTag, deriveStorageSlotInMap } from "@aztec-labs/stdlib/hash";
+import { DomainSeparator } from "@aztec-labs/constants";
+import { EventSelector } from "@aztec-labs/stdlib/abi";
 import artifact from "../artifacts/onwallz.json";
 import { liveAddress, NODE_URL } from "./config";
 
@@ -223,6 +225,8 @@ export type DirectPost = {
   ts: number | null;
   /** True when the text lives in the event rather than in storage. */
   long: boolean;
+  /** Withdrawn by its author; the text is still on chain, but not shown. */
+  deleted: boolean;
 };
 
 export type DirectWall = {
@@ -289,6 +293,64 @@ export async function loadReplyTexts(wall: Fr, force = false): Promise<Map<strin
   return texts;
 }
 
+const tombstoneCache: { at: number; ids: Set<string> } = { at: 0, ids: new Set() };
+
+/** Post ids withdrawn by their author. One event tag, paginated like the rest. */
+export async function loadTombstoned(force = false): Promise<Set<string>> {
+  if (!force && tombstoneCache.at && Date.now() - tombstoneCache.at < WALL_TEXT_CACHE_MS) return tombstoneCache.ids;
+  const selector = await EventSelector.fromSignature("NoteTombstoned(Field)");
+  const tag = (await computeLogTag(selector.toField(), DomainSeparator.EVENT_LOG_TAG as never)).toString();
+  const contract = liveAddress();
+  const ids = new Set<string>();
+  let afterLog: Record<string, unknown> | null = null;
+  try {
+    while (true) {
+      const tagQuery = afterLog ? { tag, afterLog } : tag;
+      const res = await fetch(NODE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "node_getPublicLogsByTags",
+          params: [{ contractAddress: contract, tags: [tagQuery] }],
+        }),
+      });
+      const json = (await res.json()) as {
+        result?: { logData?: string[]; blockNumber?: number; txIndexWithinBlock?: number; logIndexWithinTx?: number }[][];
+        error?: { message?: string };
+      };
+      if (json.error) throw new Error(json.error.message ?? "tombstone log query failed");
+      const logs = json.result?.[0] ?? [];
+      if (logs.length === 0) break;
+      for (const log of logs) {
+        const data = (log.logData ?? []).map((hex) => BigInt(hex));
+        if (data.length >= 2) ids.add(data[1].toString());
+      }
+      const last = logs[logs.length - 1];
+      if (!last || last.blockNumber === undefined) break;
+      const next = {
+        blockNumber: last.blockNumber,
+        txIndexWithinBlock: last.txIndexWithinBlock,
+        logIndexWithinTx: last.logIndexWithinTx,
+      };
+      if (
+        afterLog &&
+        next.blockNumber === afterLog.blockNumber &&
+        next.txIndexWithinBlock === afterLog.txIndexWithinBlock &&
+        next.logIndexWithinTx === afterLog.logIndexWithinTx
+      ) break;
+      afterLog = next;
+      if (logs.length < 20) break;
+    }
+  } catch (err) {
+    console.warn("[onwallz] could not read tombstone logs:", err);
+  }
+  tombstoneCache.at = Date.now();
+  tombstoneCache.ids = ids;
+  return ids;
+}
+
 export async function readWallDirect(handle: string): Promise<DirectWall> {
   const name = handle.trim().replace(/^@/, "").toLowerCase();
   const wall = await wallIdOf(name);
@@ -302,6 +364,7 @@ export async function readWallDirect(handle: string): Promise<DirectWall> {
   const count = Number(countRaw.toString());
   const texts = await loadWallTexts(wall);
   const replyTexts = await loadReplyTexts(wall);
+  const tombstoned = await loadTombstoned();
   const posts = await Promise.all(
     Array.from({ length: count }, async (_, index) => {
       const id = await poseidon2Hash([wall, new Fr(index)]);
@@ -327,6 +390,7 @@ export async function readWallDirect(handle: string): Promise<DirectWall> {
         tag: null,
         replied: didReply,
         replyText: didReply ? (replyTexts.get(BigInt(id.toString()).toString()) ?? "") : null,
+        deleted: tombstoned.has(BigInt(id.toString()).toString()),
         nonce: nonce.toString(),
         // Only used to explain a note whose log could not be read.
         long: lengthValue > 0 && text.length === 0,

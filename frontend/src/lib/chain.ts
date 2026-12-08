@@ -570,7 +570,7 @@ export async function readWall(wall: string, _from?: string) {
     replyText: p.replyText,
     ts: p.ts,
     long: p.long,
-    deleted: false,
+    deleted: p.deleted,
   }));
 }
 export async function readActivity(limit: number, _from?: string) {

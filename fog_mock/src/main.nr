@@ -6,7 +6,7 @@ use aztec::macros::aztec;
 pub contract FogMock {
     use aztec::{
         macros::{functions::{external, initializer, view}, storage::storage},
-        protocol::address::AztecAddress,
+        protocol::{address::AztecAddress, traits::FromField},
         state_vars::{Map, PublicMutable},
     };
 
@@ -31,6 +31,15 @@ pub contract FogMock {
     fn set(node: Field, owner: Field, meta: Field) {
         self.storage.owners.at(node).write(owner);
         self.storage.names.at(node).write(meta);
+    }
+
+    #[external("public")]
+    #[view]
+    fn get_name(node: Field) -> pub (u32, AztecAddress, u32, u64) {
+        let owner = self.storage.owners.at(node).read();
+        let meta = self.storage.names.at(node).read();
+        let expires_at = ((meta as u128) >> 64) as u64;
+        (1, AztecAddress::from_field(owner), 0, expires_at)
     }
 
     #[external("public")]

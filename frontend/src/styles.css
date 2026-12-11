@@ -2310,3 +2310,31 @@ h1, h2, h3 {
 .finder-grid > .card {
   background: var(--surface-2);
 }
+
+/* Empty wall: one compact taped note, not a giant blank panel. */
+.posts .empty {
+  column-span: all;
+  max-width: 500px;
+  margin: 18px auto;
+  padding: 26px 24px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: none;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.posts .empty .glyph {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--ink);
+}
+.posts .empty br { display: none; }
+.posts .empty .hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}

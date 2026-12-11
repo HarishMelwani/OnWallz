@@ -217,7 +217,7 @@ export function Wall({
               {posts.length} {posts.length === 1 ? "note" : "notes"}
             </span>
             {isOwner && <span className="chip accent">yours</span>}
-            {fogLink && (
+            {fogLink ? (
               <span
                 className="fog-verified"
                 title={`verified by the Fog registry: this wall's owner holds ${fogLink.label}.fog`}
@@ -227,6 +227,10 @@ export function Wall({
                 </span>
                 FogVerified
                 <span className="fog-verified-name">{fogLink.label}.fog</span>
+              </span>
+            ) : (
+              <span className="fog-unverified" title="this wall has not linked a .fog name">
+                not Fog verified
               </span>
             )}
           </div>

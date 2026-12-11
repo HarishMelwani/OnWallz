@@ -2064,3 +2064,249 @@ h1, h2, h3 {
   color: #141900;
   border: 1px solid #141900;
 }
+
+/* ============================================================
+   Lime discipline: lime means Fog-verified, and nothing else.
+   Everything else uses paper, ink, lime tint and the grey ramp.
+   ============================================================ */
+
+:root {
+  --surface-2: #e8e8e6;
+  --note-1: #fff9f2;
+  --note-2: #e8e8e6;
+  --note-3: #fff9f2;
+  --note-4: #e8e8e6;
+}
+
+/* Ink is the action colour. */
+.btn {
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.btn.primary:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.btn.ghost { box-shadow: none; }
+
+/* Quiet surfaces. */
+.eyebrow {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.finder { background: var(--surface-2); }
+.finder-grid > .card { background: var(--paper); }
+.finder.primary .finder-glyph { background: var(--ink); color: var(--paper); }
+.chip {
+  background: var(--surface-2);
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+.chip.accent { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip.connected { background: transparent; border-color: var(--ink); color: var(--ink); }
+.notice.good { background: var(--surface-2); border-color: var(--ink); color: var(--ink); }
+
+/* Handles: unverified is a dashed ink signature. */
+.at {
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.at-title {
+  color: var(--ink);
+  background: transparent;
+  text-decoration: none;
+}
+.handle {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+/* Verified is the only lime on the page. */
+.at.verified,
+.handle.verified {
+  background: var(--accent);
+  color: #141900;
+  border: 1px solid #141900;
+  border-radius: 6px;
+  padding: 2px 6px;
+  text-decoration: none;
+  box-shadow: 2px 2px 0 #141900;
+  font-weight: 600;
+}
+.at.verified::before {
+  content: "✓";
+  margin-right: 4px;
+  font-weight: 700;
+}
+.handle.verified::before { opacity: 1; }
+.at-title.verified {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 6px;
+}
+
+/* Notes: paper and grey stock, never lime. */
+.post { background: var(--note-1); }
+.post:nth-child(4n + 2) { background: var(--note-2); }
+.post:nth-child(4n + 3) { background: var(--note-3); }
+.post:nth-child(4n + 4) { background: var(--note-4); }
+.post::before {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.post:nth-child(4n + 2)::before { background: var(--line-strong); }
+.post:nth-child(4n + 3)::before { background: var(--line); }
+.post:nth-child(4n + 4)::before { background: var(--paper); }
+.composer::before { background: var(--ink); border-color: var(--ink); }
+.reply { background: var(--surface-2); border-color: var(--ink); }
+.reply .who { color: var(--ink); }
+
+/* A verified wall is ringed in lime; an unverified wall is plain. */
+.card.fog-verified-card {
+  box-shadow: 0 0 0 3px var(--accent), 6px 6px 0 color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.fog-verified-card { background: var(--paper); }
+
+/* The one lime badge. */
+.fog-verified {
+  background: var(--accent);
+  color: #141900;
+  border: 1.5px solid #141900;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #141900;
+}
+.fog-verified-name { color: #141900; border-left-color: rgba(20, 25, 0, 0.35); }
+.fog-verified-check { background: #141900; color: var(--accent); }
+
+/* Unverified stays quiet and clearly different. */
+.fog-unverified {
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+}
+
+/* Remaining bits of chrome. */
+.dot { background: var(--ink); box-shadow: none; }
+.dot.pending { background: var(--muted); }
+.counter.over { background: var(--ink); color: var(--paper); }
+.toast { background: var(--ink); color: var(--paper); }
+.mode-btn.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.empty .glyph { color: var(--ink); }
+.wordmark span { color: var(--ink); }
+::selection { background: var(--ink); color: var(--paper); }
+.input:focus, .textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+/* Bright brand labels on the entry points, without turning lime into a wash. */
+.hero .eyebrow,
+.finder-grid .eyebrow,
+.card.pad:has(> .feed) > .eyebrow {
+  background: var(--accent);
+  color: #141900;
+  border: 1px solid #141900;
+  box-shadow: 2px 2px 0 #141900;
+}
+
+/* The two doors get distinct stock: create is lime-tinted, write is grey. */
+.finder-grid > .card {
+  background: var(--accent-soft);
+}
+.finder {
+  background: var(--surface-2);
+}
+
+/* Bright rule under the two door headings. */
+.finder-grid h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 6px;
+  text-underline-offset: 4px;
+}
+
+/* Latest gets a lime edge and a matching label. */
+.card.pad:has(> .feed) {
+  border-top: 4px solid var(--accent);
+}
+
+/* New entry-point colour, drawn from the turquoise in Aztec's brand imagery.
+   Lime stays reserved for Fog verification. */
+:root {
+  --entry: #006e76;
+  --entry-soft: #e4f7f5;
+}
+
+.hero .eyebrow,
+.finder-grid .eyebrow,
+.card.pad:has(> .feed) > .eyebrow {
+  background: var(--entry);
+  color: #fff9f2;
+  border: 1px solid #141900;
+  box-shadow: 2px 2px 0 #141900;
+}
+
+.finder-grid > .card {
+  background: var(--entry-soft);
+}
+
+.finder-grid h3 {
+  text-decoration-color: var(--entry);
+}
+
+.card.pad:has(> .feed) {
+  border-top-color: var(--entry);
+}
+
+/* Bright turquoise labels with ink text in both themes. */
+:root {
+  --entry: #7fe9df;
+  --entry-deep: #006e76;
+}
+.hero .eyebrow,
+.finder-grid .eyebrow,
+.card.pad:has(> .feed) > .eyebrow {
+  background: var(--entry);
+  color: #141900;
+}
+.finder-grid h3 {
+  text-decoration-color: var(--entry-deep);
+}
+.card.pad:has(> .feed) {
+  border-top-color: var(--entry-deep);
+}
+
+/* Both entry doors share the same grey stock. */
+.finder-grid > .card {
+  background: var(--surface-2);
+}

@@ -198,7 +198,7 @@ export function Home({
             spellCheck={false}
           />
           <button className="btn primary" disabled={creating || !handleDraft.trim()}>
-            {creating ? "checking Fog and creating…" : `create @${handleDraft.trim().replace(/^@/, "").replace(/\.fog$/i, "") || "you"}`}
+            {creating ? "creating your wall…" : `create @${handleDraft.trim().replace(/^@/, "").replace(/\.fog$/i, "") || "you"}`}
           </button>
           {fogHint && <p className="hint" style={{ margin: 0 }}>{fogHint}</p>}
           {createError && <p className="hint" style={{ color: "var(--danger, #b00020)" }}>{createError}</p>}

@@ -515,7 +515,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="foot">OnWallz · anonymous authorship on aztec · nulo wallet</footer>
+      <footer className="foot">OnWallz · anonymous authorship on Aztec</footer>
 
       {inAppOpen && (
         <InAppWallet

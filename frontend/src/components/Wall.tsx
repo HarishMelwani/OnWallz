@@ -297,24 +297,6 @@ export function Wall({
         </div>
       )}
 
-
-      {isOwner && (
-        <div className="composer">
-          <div className="notice">
-            <span className="grow">
-              {walletConnected
-                ? "this is your wall. reply to a note and its writer gets one more."
-                : "this is your wall. reconnect to reply."}
-            </span>
-            {!walletConnected && (
-              <button className="btn sm" onClick={onConnect}>
-                reconnect
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
       {error && (
         <div className="composer" style={{ paddingTop: 0 }}>
           <div className="notice">{error}</div>

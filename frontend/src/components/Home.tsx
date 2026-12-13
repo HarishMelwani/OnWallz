@@ -40,6 +40,7 @@ export function Home({
   const [fogByWall, setFogByWall] = useState<Map<string, string>>(new Map());
   const verifiedWalls = useVerifiedWalls();
   const [target, setTarget] = useState("");
+  const [shareState, setShareState] = useState<"idle" | "copied" | "shared">("idle");
   // Only show "your wall" when a wallet is actually connected. The snapshot can
   // still hold a previous session, and that must never look like a login.
   const mine = walletConnected && snap.me ? snap.pages[snap.me.handle] ?? null : null;
@@ -141,6 +142,29 @@ export function Home({
   const today = new Date().toDateString();
   const todayCount = snap.posts.filter((p) => new Date(p.ts).toDateString() === today).length;
   const wallCount = Object.keys(snap.pages).length;
+
+  async function shareMyWall() {
+    if (!mine) return;
+    const url = `${window.location.origin}/#/w/${mine.handle}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `@${mine.display} on OnWallz`,
+          text: "leave a note on my wall",
+          url,
+        });
+        setShareState("shared");
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShareState("copied");
+      }
+    } catch (err) {
+      if ((err as Error).name === "AbortError") return;
+      window.prompt("Copy your wall link", url);
+      setShareState("copied");
+    }
+    window.setTimeout(() => setShareState("idle"), 2200);
+  }
 
   const createPanel = (
     <div className="card pad stack" style={{ gap: 12 }}>
@@ -374,17 +398,24 @@ export function Home({
             <p className="eyebrow">your wall</p>
             <div className="row">
               <Sigil seed={`page:${mine.handle}`} size={44} />
-              <div className="grow">
-                <h3 style={{ margin: 0 }}>{mine.display}</h3>
-                <span className="handle">{mine.handle}</span>
+              <div className="grow wall-identity">
+                <h3 className="wall-name">{mine.display}</h3>
+                <span className="handle wall-handle">{mine.handle}</span>
               </div>
             </div>
             <p className="hint" style={{ margin: 0 }}>
               share the link. they write, you never learn who.
             </p>
-            <div className="row" style={{ marginTop: "auto" }}>
-              <button className="btn" onClick={() => onLookup(mine.handle)}>
+            <div className="row wall-actions">
+              <button className="btn primary" onClick={() => onLookup(mine.handle)}>
                 open my wall
+              </button>
+              <button className="btn" onClick={() => void shareMyWall()}>
+                {shareState === "copied"
+                  ? "link copied"
+                  : shareState === "shared"
+                    ? "shared"
+                    : "share my wall"}
               </button>
             </div>
           </div>

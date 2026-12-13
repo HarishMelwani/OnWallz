@@ -2363,3 +2363,32 @@ h1, h2, h3 {
 @media (max-width: 680px) {
   .main.wide { padding-bottom: 48px; }
 }
+
+/* Owner wall card: name and handle get their own space. */
+.wall-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.wall-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 30px;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+.wall-handle {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-decoration: none;
+}
+.wall-actions {
+  margin-top: 16px;
+  gap: 10px;
+  flex-wrap: wrap;
+}

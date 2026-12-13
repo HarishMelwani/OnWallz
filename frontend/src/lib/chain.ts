@@ -181,7 +181,7 @@ async function contract(): Promise<Contract> {
 export async function deployWalls(from: string): Promise<string> {
   const wallet = getWallet();
   if (!wallet) throw new Error("connect a wallet first");
-  const deployed = (await Contract.deploy(wallet as never, artifact as never, [])
+  const deployed = (await Contract.deploy(wallet as never, artifact as never, [AztecAddress.fromStringUnsafe(FOG_REGISTRY)])
     .send({ from: AztecAddress.fromStringUnsafe(from) })) as {
     contract?: { address: { toString(): string } };
     instance?: { address: { toString(): string } };

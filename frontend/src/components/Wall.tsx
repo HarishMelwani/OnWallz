@@ -281,12 +281,23 @@ export function Wall({
         </div>
       )}
 
-      {!isOwner && walletConnected && check.status === "ready" && (
+      {!isOwner && walletConnected && !snap.me && (
+        <div className="composer">
+          <div className="notice">
+            <span className="grow">create your wall before writing on someone else&rsquo;s.</span>
+            <button className="btn sm" onClick={goCreate}>
+              create your wall
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isOwner && walletConnected && snap.me && check.status === "ready" && (
         <Composer mode="ready" ownerName={page.display} ownerVerified={handleVerified} busy={busy} onSend={(t, id, long) => send(t, id, long)} />
       )}
 
 
-      {!isOwner && walletConnected && check.status === "blocked" && (
+      {!isOwner && walletConnected && snap.me && check.status === "blocked" && (
         <div className="composer">
           <div className="notice">
             you&rsquo;ve written on this wall today. the next window opens in{" "}

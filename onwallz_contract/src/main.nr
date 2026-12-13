@@ -2,7 +2,7 @@
 ///
 /// One wall per name. You create your own wall when you sign up, and from then on:
 ///   - you cannot write on your own wall
-///   - anyone else may write on it, anonymously, at most once per day
+///   - anyone with a wall may write on it, anonymously, at most once per day
 ///   - you reply on your own wall, visibly, as the wall's name
 ///
 /// How the author of a note stays hidden:
@@ -259,6 +259,7 @@ pub contract OnWallz {
         // Your own wall is your own front door: writing on it would be a self-post.
         // Ownership is read from your private notes, so the check reveals nothing.
         let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
+        assert(owned.len() > 0, "create your wall first");
         // get_notes returns up to MAX_NOTES_PER_PAGE (10). Inspecting fewer would let a
         // wallet with many walls slip past its own-wall check, or fail to reply.
         for i in 0..10 {
@@ -298,6 +299,7 @@ pub contract OnWallz {
         let me = self.msg_sender();
 
         let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
+        assert(owned.len() > 0, "create your wall first");
         for i in 0..10 {
             if i < owned.len() {
                 assert(

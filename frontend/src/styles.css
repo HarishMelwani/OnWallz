@@ -2392,3 +2392,8 @@ h1, h2, h3 {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* A little more air before the owner actions. */
+.wall-actions {
+  margin-top: 26px;
+}

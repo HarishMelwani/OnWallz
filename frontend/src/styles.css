@@ -2338,3 +2338,28 @@ h1, h2, h3 {
   margin-top: 6px;
   font-size: 12px;
 }
+
+/* Footer as a quiet colophon, not a bar across the page. */
+.main {
+  padding-bottom: 64px;
+}
+.foot {
+  margin: 0;
+  border: 0;
+  padding: 26px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+@media (max-width: 680px) {
+  .main { padding-bottom: 48px; }
+  .foot { padding: 22px 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 680px) {
+  .main.wide { padding-bottom: 48px; }
+}

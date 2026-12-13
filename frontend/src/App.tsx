@@ -84,6 +84,7 @@ export default function App() {
   // silently by the page.
   useEffect(() => {
     if (localStorage.getItem("onwallz.connected") !== "1") return;
+    if (localStorage.getItem("onwallz.walletKind") === "nulo") return;
     if (!hasStoredWallet()) return;
     let cancelled = false;
     void (async () => {
@@ -206,6 +207,7 @@ export default function App() {
     const owning = accounts.find((a) => db.pageForOwner(snap, a.address));
     const address = (owning ?? accounts[0]).address;
 
+    localStorage.setItem("onwallz.walletKind", "nulo");
     if (address !== wallet.address) patchWallet({ address });
     setLastAddress(address);
     localStorage.setItem("onwallz.last", address);
@@ -257,6 +259,7 @@ export default function App() {
 
   /** Called after the in-page wallet is created, imported or resumed. */
   async function connectedInApp(address: string) {
+    localStorage.setItem("onwallz.walletKind", "inapp");
     setLastAddress(address);
     localStorage.setItem("onwallz.last", address);
     localStorage.setItem("onwallz.connected", "1");
@@ -283,6 +286,7 @@ export default function App() {
     await walletLib.disconnect(patchWallet);
     localStorage.removeItem("onwallz.last");
     localStorage.removeItem("onwallz.connected");
+    localStorage.removeItem("onwallz.walletKind");
     setLastAddress(null);
     setBusy(null);
     setToast("wallet disconnected.");

@@ -47,6 +47,11 @@ export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInAp
     wallet.status === "discovering" ||
     wallet.status === "connecting" ||
     wallet.status === "awaiting-approval";
+  const reconnectNulo =
+    !connected &&
+    !busy &&
+    localStorage.getItem("onwallz.connected") === "1" &&
+    localStorage.getItem("onwallz.walletKind") === "nulo";
 
   return (
     <header className="topbar">
@@ -104,8 +109,16 @@ export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInAp
         </span>
       ) : (
         <span className="row" style={{ gap: 6 }}>
-          <button className="btn sm" onClick={onConnect} title={wallet.error ?? "connect Nulo"}>
-            connect Nulo
+          <button
+            className="btn sm"
+            onClick={onConnect}
+            title={
+              reconnectNulo
+                ? "your Nulo session ended when the page refreshed"
+                : (wallet.error ?? "connect Nulo")
+            }
+          >
+            {reconnectNulo ? "reconnect Nulo" : "connect Nulo"}
           </button>
           <button
             className="btn ghost sm"

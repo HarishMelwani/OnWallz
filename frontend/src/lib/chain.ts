@@ -566,9 +566,9 @@ export async function readPost(wall: string, index: number, from: string) {
  * Read every note on a wall straight from the contract. The local store is only
  * a cache: this is what makes the chain authoritative for the wall view.
  */
-export async function readWall(wall: string, _from?: string) {
+export async function readWall(wall: string, _from?: string, forceTexts = false) {
   // Straight from public storage: no server, no PXE, works on a static deploy.
-  const data = await readWallDirect(wall);
+  const data = await readWallDirect(wall, forceTexts);
   return data.posts.map((p) => ({
     index: p.index,
     id: p.id,

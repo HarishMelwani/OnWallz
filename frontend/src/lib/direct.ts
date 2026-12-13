@@ -351,7 +351,7 @@ export async function loadTombstoned(force = false): Promise<Set<string>> {
   return ids;
 }
 
-export async function readWallDirect(handle: string): Promise<DirectWall> {
+export async function readWallDirect(handle: string, forceTexts = false): Promise<DirectWall> {
   const name = handle.trim().replace(/^@/, "").toLowerCase();
   const wall = await wallIdOf(name);
 
@@ -362,7 +362,7 @@ export async function readWallDirect(handle: string): Promise<DirectWall> {
   ]);
 
   const count = Number(countRaw.toString());
-  const texts = await loadWallTexts(wall);
+  const texts = await loadWallTexts(wall, forceTexts);
   const replyTexts = await loadReplyTexts(wall);
   const tombstoned = await loadTombstoned();
   const posts = await Promise.all(

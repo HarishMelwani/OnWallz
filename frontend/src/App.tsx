@@ -307,7 +307,7 @@ export default function App() {
     try {
       const chain = await import("./lib/chain");
       console.info("[onwallz] write: resolving wall", wall);
-      const before = (await chain.readWall(wall, wallet.address)).length;
+      const before = (await chain.readWall(wall, wallet.address, true)).length;
       await chain.writeOnWall(wall, text, wallet.address, identity, long);
 
       // The transaction is submitted, not proven-in-page. Poll the chain briefly so
@@ -315,7 +315,7 @@ export default function App() {
       for (let attempt = 0; attempt < 12; attempt++) {
         await new Promise((r) => setTimeout(r, 2000));
         try {
-          const rows = await chain.readWall(wall, wallet.address);
+          const rows = await chain.readWall(wall, wallet.address, true);
           if (rows.length > before) break;
         } catch {
           // transient read error: keep waiting

@@ -309,38 +309,28 @@ export default function App() {
       console.info("[onwallz] write: resolving wall", wall);
       const before = (await chain.readWall(wall, wallet.address, true)).length;
       await chain.writeOnWall(wall, text, wallet.address, identity, long);
-      setToast("sealed on Aztec. waiting for the wall to catch up…");
 
-      // The transaction is accepted, but public logs can lag the receipt. Do not
-      // block the composer; keep watching in the background until the note text
-      // is actually readable, then refresh the wall.
-      const from = wallet.address;
-      void (async () => {
-        for (let attempt = 0; attempt < 90; attempt++) {
-          await new Promise((r) => setTimeout(r, 2000));
-          try {
-            const rows = await chain.readWall(wall, from, true);
-            const landed = rows.find((r) => r.index >= before && r.text.trim().length > 0);
-            if (landed) {
-              setRefreshKey((k) => k + 1);
-              setToast("a private note left on the wall. no name attached.");
-              return;
-            }
-          } catch {
-            // transient read error: keep waiting
-          }
+      // The transaction is submitted, not proven-in-page. Poll the chain briefly so
+      // the note appears the moment it is actually readable, without a manual reload.
+      for (let attempt = 0; attempt < 12; attempt++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        try {
+          const rows = await chain.readWall(wall, wallet.address, true);
+          if (rows.length > before) break;
+        } catch {
+          // transient read error: keep waiting
         }
-        setRefreshKey((k) => k + 1);
-        setToast("sealed on Aztec. the wall is still catching up; reload in a moment.");
-      })();
+      }
       console.info("[onwallz] write: submitted");
-      return null;
     } catch (err) {
       const message = `could not leave the note: ${err instanceof Error ? err.message : String(err)}`;
       console.error("[onwallz] write failed:", err);
       setToast(message);
       return message;
     }
+    setRefreshKey((k) => k + 1);
+    setToast("a private note left on the wall. no name attached.");
+    return null;
   }
 
 

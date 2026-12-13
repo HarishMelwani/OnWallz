@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/check-artifact.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:artifact": "node scripts/check-artifact.mjs"
   },
   "dependencies": {
     "@alejoamiras/private-fee-juice": "6.0.0",
@@ -30,5 +31,5 @@
     "typescript": "^5.6.3",
     "vite": "^5.4.11"
   },
-  "description": "OnWallz — anonymous public walls on Aztec"
+  "description": "OnWallz \u2014 anonymous public walls on Aztec"
 }

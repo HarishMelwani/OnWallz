@@ -50,14 +50,14 @@ unconstrained fn test_create_makes_an_empty_wall() {
     assert(env.view_public(OnWallz::at(address).name_of(wall)) == n, "name recorded");
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "this name is already taken")]
 unconstrained fn test_a_name_can_only_be_created_once() {
     let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
     env.call_private(alice, OnWallz::at(address).create(n, len));
     env.call_private(bob, OnWallz::at(address).create(n, len));
 }
-#[test(should_fail)]
+#[test(should_fail_with = "create your wall first")]
 unconstrained fn test_a_writer_must_have_a_wall() {
     let (mut env, alice, bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
@@ -66,7 +66,7 @@ unconstrained fn test_a_writer_must_have_a_wall() {
 }
 
 
-#[test(should_fail)]
+#[test(should_fail_with = "no such wall")]
 unconstrained fn test_cannot_write_on_a_wall_that_does_not_exist() {
     let (mut env, _alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -74,7 +74,7 @@ unconstrained fn test_cannot_write_on_a_wall_that_does_not_exist() {
     env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 11, n, len));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "you cannot write on your own wall")]
 unconstrained fn test_owner_cannot_write_on_their_own_wall() {
     let (mut env, alice, _bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
@@ -128,7 +128,7 @@ unconstrained fn test_owner_replies_on_their_wall() {
     assert(length == 2);
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "only the wall owner")]
 unconstrained fn test_stranger_cannot_reply_as_the_owner() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -158,7 +158,7 @@ unconstrained fn test_author_can_tombstone_and_text_is_kept() {
     assert(env.view_public(OnWallz::at(address).is_deleted(post_id)));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "not your post")]
 unconstrained fn test_a_stranger_cannot_tombstone_someone_elses_note() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -247,7 +247,7 @@ unconstrained fn test_owner_links_a_fog_name() {
     env.call_private(alice, OnWallz::at(address).unlink_fog(wall));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "only the wall owner can link a name")]
 unconstrained fn test_a_stranger_cannot_link_a_fog_name() {
     let (mut env, alice, bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
@@ -256,7 +256,7 @@ unconstrained fn test_a_stranger_cannot_link_a_fog_name() {
     env.call_private(bob, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "that name belongs to another account")]
 unconstrained fn test_cannot_link_a_fog_name_owned_by_another_account() {
     let (mut env, alice, bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, bob.to_field(), META_VALID));
@@ -265,7 +265,7 @@ unconstrained fn test_cannot_link_a_fog_name_owned_by_another_account() {
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "that name is not registered")]
 unconstrained fn test_cannot_link_an_unregistered_fog_name() {
     let (mut env, alice, _bob, address, _fog) = setup();
     env.call_private(alice, OnWallz::at(address).create(0x686172697368, 6));
@@ -273,7 +273,7 @@ unconstrained fn test_cannot_link_an_unregistered_fog_name() {
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_HARISH, 6));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "that name has expired")]
 unconstrained fn test_cannot_link_an_expired_fog_name() {
     let (mut env, alice, _bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_EXPIRED));
@@ -291,7 +291,7 @@ unconstrained fn test_label_length_does_not_change_the_node_derivation() {
     env.call_private(alice, OnWallz::at(address).link_fog(wall, PACKED_FOGNAME1, 8));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "nonzero padding")]
 unconstrained fn test_nonzero_padding_is_refused() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -316,7 +316,7 @@ unconstrained fn test_exactly_992_bytes_is_accepted() {
     assert(env.view_public(OnWallz::at(address).post_len_at(wall, 0)) == 992);
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "duplicate siloed nullifier")]
 unconstrained fn test_a_wallet_can_create_only_one_wall() {
     let (mut env, alice, _bob, address, _fog) = setup();
     let (n, len) = name_of_harish();
@@ -337,7 +337,7 @@ unconstrained fn test_short_note_uses_one_field() {
     assert(env.view_public(OnWallz::at(address).post_len_at(wall, 0)) == 2);
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "short note is 31 bytes at most")]
 unconstrained fn test_short_note_refuses_more_than_31_bytes() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -346,7 +346,7 @@ unconstrained fn test_short_note_refuses_more_than_31_bytes() {
     env.call_private(bob, OnWallz::at(address).write_short(0x41, 32, 52, n, len));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "nonzero padding")]
 unconstrained fn test_short_note_refuses_nonzero_padding() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -371,7 +371,7 @@ unconstrained fn test_owner_sends_a_long_reply() {
     assert(length == 992);
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "short reply is 31 bytes at most")]
 unconstrained fn test_short_reply_refuses_more_than_31_bytes() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -405,19 +405,19 @@ unconstrained fn test_uppercase_write_reaches_the_lowercase_wall() {
     assert(env.view_public(OnWallz::at(address).notes(wall)) == 1);
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "letters, digits and underscore only")]
 unconstrained fn test_spaces_are_refused_in_a_name() {
     let (mut env, alice, _bob, address, _fog) = setup();
     env.call_private(alice, OnWallz::at(address).create(0x616c20696365, 6)); // "al ice"
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "letters, digits and underscore only")]
 unconstrained fn test_symbols_are_refused_in_a_name() {
     let (mut env, alice, _bob, address, _fog) = setup();
     env.call_private(alice, OnWallz::at(address).create(0x616c2d696365, 6)); // "al-ice"
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "already replied")]
 unconstrained fn test_a_post_can_only_be_replied_once() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -430,15 +430,15 @@ unconstrained fn test_a_post_can_only_be_replied_once() {
     env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 2, 1));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "post is on another wall")]
 unconstrained fn test_cannot_reply_to_a_post_on_another_wall() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
     let carol = env.create_light_account();
+    env.call_private(carol, OnWallz::at(address).create(0x6361726f6c, 5));
     let (n, len) = name_of_harish();
     env.call_private(alice, OnWallz::at(address).create(n, len));
     let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
-    env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
     let bob_wall = env.view_public(OnWallz::at(address).wall_id(0x626f62, 3));
     env.call_private(carol, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 72, 0x626f62, 3));
     let bob_post = env.view_public(OnWallz::at(address).post_id_at(bob_wall, 0));
@@ -446,7 +446,7 @@ unconstrained fn test_cannot_reply_to_a_post_on_another_wall() {
     env.call_private(alice, OnWallz::at(address).reply(wall, bob_post, 1, 1));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "only the wall owner can unlink a name")]
 unconstrained fn test_only_the_owner_can_unlink() {
     let (mut env, alice, bob, address, fog) = setup();
     env.call_public(alice, FogMock::at(fog).set(NODE_HARISH, alice.to_field(), META_VALID));
@@ -456,7 +456,7 @@ unconstrained fn test_only_the_owner_can_unlink() {
     env.call_private(bob, OnWallz::at(address).unlink_fog(wall));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "already tombstoned")]
 unconstrained fn test_a_note_can_only_be_tombstoned_once() {
     let (mut env, alice, bob, address, _fog) = setup();
     env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
@@ -487,7 +487,7 @@ unconstrained fn test_a_name_of_15_bytes_is_allowed() {
     env.call_private(alice, OnWallz::at(address).create(0x6162636465666768696a6b6c6d6e6f, 15));
 }
 
-#[test(should_fail)]
+#[test(should_fail_with = "username too long")]
 unconstrained fn test_a_name_of_16_bytes_is_refused() {
     let (mut env, alice, _bob, address, _fog) = setup();
     env.call_private(alice, OnWallz::at(address).create(0x6162636465666768696a6b6c6d6e6f70, 16));

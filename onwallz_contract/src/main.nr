@@ -257,19 +257,11 @@ pub contract OnWallz {
         let me = self.msg_sender();
 
         // Your own wall is your own front door: writing on it would be a self-post.
-        // Ownership is read from your private notes, so the check reveals nothing.
-        let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
+        // One wall per wallet is enforced by the create nullifier, so one note is
+        // the whole ownership set. Reading ten was wasted work on every write.
+        let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new().set_limit(1));
         assert(owned.len() > 0, "create your wall first");
-        // get_notes returns up to MAX_NOTES_PER_PAGE (10). Inspecting fewer would let a
-        // wallet with many walls slip past its own-wall check, or fail to reply.
-        for i in 0..10 {
-            if i < owned.len() {
-                assert(
-                    owned.get_unchecked(i).note.name != wall,
-                    "you cannot write on your own wall",
-                );
-            }
-        }
+        assert(owned.get_unchecked(0).note.name != wall, "you cannot write on your own wall");
 
         let secret = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
 
@@ -298,16 +290,9 @@ pub contract OnWallz {
         let wall = poseidon2_hash([name, name_len as Field, DOMAIN_WALL]);
         let me = self.msg_sender();
 
-        let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
+        let owned = self.storage.names.at(me).get_notes(NoteGetterOptions::new().set_limit(1));
         assert(owned.len() > 0, "create your wall first");
-        for i in 0..10 {
-            if i < owned.len() {
-                assert(
-                    owned.get_unchecked(i).note.name != wall,
-                    "you cannot write on your own wall",
-                );
-            }
-        }
+        assert(owned.get_unchecked(0).note.name != wall, "you cannot write on your own wall");
 
         let secret = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
         let day = self.context.get_anchor_block_header().timestamp() / 86400;
@@ -427,16 +412,9 @@ pub contract OnWallz {
     #[internal("private")]
     fn assert_reply_owner(wall: Field) {
         let me = self.msg_sender();
-        let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
-        let mut owned = false;
-        for i in 0..10 {
-            if i < notes.len() {
-                if notes.get_unchecked(i).note.name == wall {
-                    owned = true;
-                }
-            }
-        }
-        assert(owned, "only the wall owner");
+        let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new().set_limit(1));
+        assert(notes.len() > 0, "only the wall owner");
+        assert(notes.get_unchecked(0).note.name == wall, "only the wall owner");
     }
 
     #[external("public")]
@@ -573,16 +551,9 @@ pub contract OnWallz {
         assert(label_len >= 3, "label too short");
         assert(label_len as u32 <= 31, "label too long");
         let me = self.msg_sender();
-        let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
-        let mut owned = false;
-        for i in 0..10 {
-            if i < notes.len() {
-                if notes.get_unchecked(i).note.name == wall {
-                    owned = true;
-                }
-            }
-        }
-        assert(owned, "only the wall owner can link a name");
+        let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new().set_limit(1));
+        assert(notes.len() > 0, "only the wall owner can link a name");
+        assert(notes.get_unchecked(0).note.name == wall, "only the wall owner can link a name");
         self.enqueue(OnWallz::at(self.address)._link_fog(wall, label, label_len, me.to_field()));
     }
 
@@ -613,16 +584,9 @@ pub contract OnWallz {
     #[external("private")]
     fn unlink_fog(wall: Field) {
         let me = self.msg_sender();
-        let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new());
-        let mut owned = false;
-        for i in 0..10 {
-            if i < notes.len() {
-                if notes.get_unchecked(i).note.name == wall {
-                    owned = true;
-                }
-            }
-        }
-        assert(owned, "only the wall owner can unlink a name");
+        let notes = self.storage.names.at(me).get_notes(NoteGetterOptions::new().set_limit(1));
+        assert(notes.len() > 0, "only the wall owner can unlink a name");
+        assert(notes.get_unchecked(0).note.name == wall, "only the wall owner can unlink a name");
         self.enqueue(OnWallz::at(self.address)._unlink_fog(wall));
     }
 
@@ -640,7 +604,7 @@ pub contract OnWallz {
     /// this wallet's PXE.
     #[external("utility")]
     unconstrained fn my_wall(owner: AztecAddress) -> pub Field {
-        let notes = self.storage.names.at(owner).view_notes(NoteViewerOptions::new());
+        let notes = self.storage.names.at(owner).view_notes(NoteViewerOptions::new().set_limit(1));
         let count = notes.len();
         if count > 0 {
             notes.get_unchecked(0).handle

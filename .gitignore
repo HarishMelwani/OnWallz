@@ -9,6 +9,3 @@ target/
 fpc-artifact.json
 *.bak
 .DS_Store
-
-frontend/test-results/
-frontend/playwright-report/

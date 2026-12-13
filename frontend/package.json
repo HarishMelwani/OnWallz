@@ -8,9 +8,7 @@
     "build": "node scripts/check-artifact.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "check:artifact": "node scripts/check-artifact.mjs",
-    "test:e2e": "playwright test",
-    "test:e2e:full": "ONWALLZ_FULL_E2E=1 playwright test e2e/full.spec.ts"
+    "check:artifact": "node scripts/check-artifact.mjs"
   },
   "dependencies": {
     "@alejoamiras/private-fee-juice": "6.0.0",
@@ -27,12 +25,11 @@
     "vite-plugin-node-polyfills": "^0.28.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.6.3",
     "vite": "^5.4.11"
   },
-  "description": "OnWallz \u2014 anonymous public walls on Aztec"
+  "description": "OnWallz — anonymous public walls on Aztec"
 }

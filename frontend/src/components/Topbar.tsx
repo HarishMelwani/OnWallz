@@ -64,6 +64,13 @@ export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInAp
         </span>
       </a>
 
+      <span
+        className="testnet-tag"
+        title="OnWallz is on Aztec testnet. Walls and notes may be reset during testing."
+      >
+        testnet, data may reset
+      </span>
+
       <a className="btn ghost sm" href="#/feed" style={{ marginLeft: 8 }}>
         feed
       </a>

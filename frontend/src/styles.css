@@ -2397,3 +2397,28 @@ h1, h2, h3 {
 .wall-actions {
   margin-top: 26px;
 }
+
+/* Testnet disclosure: visible, quiet, not a banner. */
+.testnet-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  margin-left: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .testnet-tag {
+    height: 20px;
+    padding: 0 7px;
+    font-size: 9px;
+  }
+}

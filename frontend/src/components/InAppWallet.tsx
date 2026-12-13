@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { connectInApp } from "../lib/wallet";
 import { exportBackup, forgetWallet, hasStoredWallet } from "../lib/inAppStore";
 
@@ -19,6 +19,22 @@ export function InAppWallet({ onState, onConnected, onClose }: Props) {
   const [backup, setBackup] = useState<string | null>(null);
   const [importText, setImportText] = useState("");
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const focusTimer = window.setTimeout(() => {
+      const first = dialogRef.current?.querySelector<HTMLElement>("textarea, button, input");
+      first?.focus();
+    }, 0);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
 
   async function run(mode: "create" | "import" | "resume", text?: string) {
     setBusy(mode);
@@ -38,7 +54,13 @@ export function InAppWallet({ onState, onConnected, onClose }: Props) {
   }
 
   return (
-    <div className="verify-overlay" role="dialog" aria-modal="true" aria-labelledby="inapp-title">
+    <div
+      ref={dialogRef}
+      className="verify-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="inapp-title"
+    >
       <div className="verify-card" style={{ width: "min(440px, 100%)", alignItems: "stretch", textAlign: "left" }}>
         <p className="eyebrow" id="inapp-title">
           in-app wallet
@@ -46,6 +68,9 @@ export function InAppWallet({ onState, onConnected, onClose }: Props) {
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
           A wallet inside this browser. Keys stay here, proofs run here, so a write takes
           longer than with Nulo. Your backup below is the only way to recover it.
+        </p>
+        <p className="hint" style={{ margin: 0 }}>
+          test wallet — not for mainnet. Do not send real funds.
         </p>
 
         {backup ? (
@@ -56,6 +81,7 @@ export function InAppWallet({ onState, onConnected, onClose }: Props) {
             <textarea
               className="textarea mono"
               readOnly
+              autoFocus
               rows={8}
               value={backup}
               onFocus={(e) => e.currentTarget.select()}

@@ -369,7 +369,13 @@ function explainRevert(err: unknown, wallName: string): Error {
     return new Error(`you already wrote on @${wallName} today. one note per wall per day`);
   }
   if (/only the wall owner/i.test(raw)) {
-    return new Error(`only @${wallName} can reply here`);
+    return new Error("you cannot reply. only the wall owner can reply here.");
+  }
+  if (/not your post/i.test(raw)) {
+    return new Error("it's not your note. only the post owner can withdraw it.");
+  }
+  if (/create your wall first/i.test(raw)) {
+    return new Error("create your wall before writing on someone else's.");
   }
   if (/already replied/i.test(raw)) {
     return new Error("that note already has a reply");

@@ -196,7 +196,7 @@ export default function App() {
         const owned = await chain.myWall(address);
         if (owned && !db.pageForOwner(snap, address)) {
           commit(db.adoptPage(snap, owned, owned, address));
-          setToast(`restored @${owned} from your wallet`);
+          setToast(`found @${owned} in your wallet`);
           return;
         }
       } catch (err) {
@@ -209,7 +209,7 @@ export default function App() {
     setToast(
       accounts.length > 1
         ? `connected as ${address.slice(0, 6)}…${address.slice(-4)} (${accounts.length} accounts)`
-        : "wallet connected",
+        : "wallet connected.",
     );
   }
 
@@ -222,7 +222,7 @@ export default function App() {
       const owned = await chain.myWall(wallet.address);
       if (!owned) return "this wallet has no wall yet";
       commit(db.adoptPage(snap, owned, owned, wallet.address));
-      setToast(`restored @${owned} from your wallet`);
+      setToast(`found @${owned} in your wallet`);
       return null;
     } catch (err) {
       return `could not read your wall: ${err instanceof Error ? err.message : String(err)}`;
@@ -238,14 +238,14 @@ export default function App() {
     localStorage.setItem("onwallz.connected", "1");
     // The modal stays open after a create so the backup can be shown; it closes
     // itself once the user confirms they saved it.
-    setToast("in-app wallet ready");
+    setToast("test wallet ready.");
     setBusy("finding your wall on the chain…");
     try {
       const chain = await import("./lib/chain");
       const owned = await chain.myWall(address);
       if (owned && !db.pageForOwner(snap, address)) {
         commit(db.adoptPage(snap, owned, owned, address));
-        setToast(`restored @${owned} from your wallet`);
+        setToast(`found @${owned} in your wallet`);
       }
     } catch {
       // a wallet with no wall is a normal state
@@ -261,7 +261,7 @@ export default function App() {
     localStorage.removeItem("onwallz.connected");
     setLastAddress(null);
     setBusy(null);
-    setToast("disconnected");
+    setToast("wallet disconnected.");
   }
 
   async function create(handle: string, display: string): Promise<string | null> {
@@ -275,7 +275,7 @@ export default function App() {
       try {
         const chain = await import("./lib/chain");
         await chain.createWall(h, wallet.address);
-        setToast("your wall is on Aztec");
+        setToast("your wall is live on Aztec.");
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return message;
@@ -303,7 +303,7 @@ export default function App() {
     }
     // No local pre-flight and no local mirror: the transaction is the state
     // change. If the contract rejects it, nothing was written.
-    setToast("sending to the chain…");
+    setToast("sealing your note…");
     try {
       const chain = await import("./lib/chain");
       console.info("[onwallz] write: resolving wall", wall);
@@ -323,13 +323,13 @@ export default function App() {
       }
       console.info("[onwallz] write: submitted");
     } catch (err) {
-      const message = `the contract rejected this: ${err instanceof Error ? err.message : String(err)}`;
+      const message = `could not leave the note: ${err instanceof Error ? err.message : String(err)}`;
       console.error("[onwallz] write failed:", err);
       setToast(message);
       return message;
     }
     setRefreshKey((k) => k + 1);
-    setToast("left on the wall. no name attached.");
+    setToast("a private note left on the wall. no name attached.");
     return null;
   }
 
@@ -343,10 +343,10 @@ export default function App() {
       await chain.replyToPost(wall, postId, text, wallet.address, long);
       setRefreshKey((k) => k + 1);
     } catch (err) {
-      return `the contract rejected this reply: ${err instanceof Error ? err.message : String(err)}`;
+      return err instanceof Error ? err.message : String(err);
     }
     setRefreshKey((k) => k + 1);
-    setToast("replied");
+    setToast("your reply is on the wall.");
     return null;
   }
 
@@ -360,7 +360,7 @@ export default function App() {
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
-    setToast("fog name linked");
+    setToast("your Fog name is linked.");
     return null;
   }
 
@@ -374,7 +374,7 @@ export default function App() {
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
-    setToast("fog name unlinked");
+    setToast("your Fog name is unlinked.");
     return null;
   }
 
@@ -505,7 +505,11 @@ export default function App() {
         />
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && (
+        <div className="toast" role="status" aria-live="polite" aria-atomic="true">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

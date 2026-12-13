@@ -96,7 +96,7 @@ export function reply(
   const page = s.pages[wall];
   if (!page) return { snapshot: s, error: "no such wall" };
   if (!s.me || normAddress(page.owner) !== s.me.id) {
-    return { snapshot: s, error: "only the wall owner can reply" };
+    return { snapshot: s, error: "you cannot reply. only the wall owner can reply here." };
   }
   const posts = s.posts.map((p) =>
     p.id === id && !p.replied

@@ -350,27 +350,6 @@ export default function App() {
     return null;
   }
 
-  async function withdraw(wall: string, postId: string, nonce: string): Promise<string | null> {
-    if (wallet.status !== "connected" || !wallet.address) return "connect your wallet to withdraw";
-    const chain = await import("./lib/chain");
-    let prepared: Awaited<ReturnType<typeof chain.simulateTombstone>>;
-    try {
-      prepared = await chain.simulateTombstone(wall, postId, nonce, wallet.address);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return /not your post/i.test(message) ? "only the author can withdraw this note" : message;
-    }
-    if (!window.confirm("Withdraw this note? The text stays on chain, but walls and feeds stop showing it.")) return null;
-    try {
-      await chain.sendTombstone(prepared);
-      setRefreshKey((k) => k + 1);
-      setToast("note withdrawn");
-      return null;
-    } catch (err) {
-      return `could not withdraw: ${err instanceof Error ? err.message : String(err)}`;
-    }
-  }
-
   async function linkFogName(handle: string, label: string): Promise<string | null> {
     if (wallet.status !== "connected" || !wallet.address) {
       return "connect your wallet to link a Fog name";
@@ -502,7 +481,6 @@ export default function App() {
             handle={view.handle}
             onWrite={(t, id) => write(view.handle, t, id)}
             onReply={(id, t) => reply(view.handle, id, t)}
-            onWithdraw={(id, nonce) => withdraw(view.handle, id, nonce)}
             onHome={() => go("#/")}
             goCreate={() => go("#/")}
             walletConnected={wallet.status === "connected"}

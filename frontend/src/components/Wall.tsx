@@ -13,7 +13,6 @@ type Props = {
   handle: string;
   onWrite: (text: string, identity: { mode: 0 | 1; tag?: string }) => Promise<string | null>;
   onReply: (postId: string, text: string, long: boolean) => Promise<string | null>;
-  onWithdraw: (postId: string, nonce: string) => Promise<string | null>;
   onHome: () => void;
   goCreate: () => void;
   walletConnected: boolean;
@@ -30,7 +29,6 @@ export function Wall({
   handle,
   onWrite,
   onReply,
-  onWithdraw,
   onHome,
   goCreate,
   walletConnected,
@@ -338,27 +336,6 @@ export function Wall({
                   </div>
                 ) : (
                   <div className="text">{p.text}</div>
-                )}
-
-                {walletConnected && !!p.nonce && !p.deleted && (
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    style={{ marginTop: 10 }}
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setError(null);
-                      try {
-                        const err = await onWithdraw(p.id, p.nonce!);
-                        if (err) setError(err);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    withdraw
-                  </button>
                 )}
 
                 {p.replied && (

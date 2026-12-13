@@ -10,6 +10,7 @@ import { Probe } from "./components/Probe";
 import { Deploy } from "./components/Deploy";
 import { InAppWallet } from "./components/InAppWallet";
 import { useVerifiedHandle } from "./lib/verifiedWalls";
+import { hasStoredWallet } from "./lib/inAppStore";
 import { Feed } from "./components/Feed";
 
 type Route =
@@ -76,6 +77,29 @@ export default function App() {
   }
 
   const patchWallet = (s: Partial<WalletState>) => setWallet((w) => ({ ...w, ...s }));
+
+  // The in-app wallet lives in this browser. If the user was connected before a
+  // reload, resume it without making them go through the wallet dialog again.
+  // Nulo is different: its extension owns the approval, so it cannot be resumed
+  // silently by the page.
+  useEffect(() => {
+    if (localStorage.getItem("onwallz.connected") !== "1") return;
+    if (!hasStoredWallet()) return;
+    let cancelled = false;
+    void (async () => {
+      const walletLib = await import("./lib/wallet");
+      const result = await walletLib.connectInApp("resume", patchWallet as never);
+      if (cancelled) return;
+      if ("address" in result) {
+        await connectedInApp(result.address);
+      } else {
+        setToast(`could not restore your wallet: ${result.error}`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // The identity is whatever wallet is connected right now. Disconnecting drops
   // it instantly: no page, no ownership, no "yours" badge.

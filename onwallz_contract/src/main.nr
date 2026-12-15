@@ -436,6 +436,7 @@ pub contract OnWallz {
     #[internal("public")]
     fn open_reply(wall: Field, post_id: Field, length: u16) -> Field {
         assert(self.storage.post_wall.at(post_id).read() == wall, "post is on another wall");
+        assert(!self.storage.post_deleted.at(post_id).is_initialized(), "this note was withdrawn");
         assert(!self.storage.replied.at(post_id).is_initialized(), "already replied");
         self.storage.replied.at(post_id).initialize(true);
         self.storage.reply_len.at(post_id).initialize(length);

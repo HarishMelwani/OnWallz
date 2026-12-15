@@ -358,7 +358,7 @@ export function Wall({
                   </div>
                 )}
 
-                {walletConnected && !p.replied && replyTo !== p.id && (
+                {walletConnected && !p.deleted && !p.replied && replyTo !== p.id && (
                   <button
                     className="btn ghost sm"
                     style={{ marginTop: 10, paddingLeft: 0 }}
@@ -372,7 +372,7 @@ export function Wall({
                   </button>
                 )}
 
-                {walletConnected && replyTo === p.id && (
+                {walletConnected && !p.deleted && replyTo === p.id && (
                   <div style={{ marginTop: 12 }} className="stack">
                     <textarea
                       className="textarea"

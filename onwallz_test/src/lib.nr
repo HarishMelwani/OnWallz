@@ -158,6 +158,19 @@ unconstrained fn test_author_can_tombstone_and_text_is_kept() {
     assert(env.view_public(OnWallz::at(address).is_deleted(post_id)));
 }
 
+#[test(should_fail_with = "this note was withdrawn")]
+unconstrained fn test_owner_cannot_reply_to_a_withdrawn_note() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 72, n, len));
+    let post_id = env.view_public(OnWallz::at(address).post_id_at(wall, 0));
+    env.call_private(bob, OnWallz::at(address).tombstone(wall, post_id, 72));
+    env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 1, 1));
+}
+
 #[test(should_fail_with = "not your post")]
 unconstrained fn test_a_stranger_cannot_tombstone_someone_elses_note() {
     let (mut env, alice, bob, address, _fog) = setup();

@@ -171,6 +171,29 @@ unconstrained fn test_owner_cannot_reply_to_a_withdrawn_note() {
     env.call_private(alice, OnWallz::at(address).reply(wall, post_id, 1, 1));
 }
 
+#[test(should_fail)]
+unconstrained fn test_same_wallet_cannot_write_twice_in_one_day() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
+    let (n, len) = name_of_harish();
+    let wall = env.view_public(OnWallz::at(address).wall_id(n, len));
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    env.call_private(bob, OnWallz::at(address).write([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 91, n, len));
+    env.call_private(bob, OnWallz::at(address).write([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 92, n, len));
+}
+
+#[test]
+unconstrained fn test_next_day_anchor_gets_a_fresh_slot() {
+    let (mut env, alice, bob, address, _fog) = setup();
+    env.call_private(bob, OnWallz::at(address).create(0x626f62, 3));
+    let (n, len) = name_of_harish();
+    env.call_private(alice, OnWallz::at(address).create(n, len));
+    let day = env.last_block_timestamp() / 86400;
+    env.call_private(bob, OnWallz::at(address).write([4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 94, n, len));
+    env.mine_block_at((day + 1) * 86400 + 1);
+    env.call_private(bob, OnWallz::at(address).write([5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1, 95, n, len));
+}
+
 #[test(should_fail_with = "not your post")]
 unconstrained fn test_a_stranger_cannot_tombstone_someone_elses_note() {
     let (mut env, alice, bob, address, _fog) = setup();

@@ -215,7 +215,7 @@ export function Home({
             className="input"
             value={handleDraft}
             onChange={(e) => setHandleDraft(e.target.value)}
-            placeholder="yourname.fog"
+            placeholder="username"
             maxLength={35}
             autoCapitalize="none"
             autoCorrect="off"

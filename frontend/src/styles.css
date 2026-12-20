@@ -2422,3 +2422,123 @@ h1, h2, h3 {
     font-size: 9px;
   }
 }
+
+
+/* Midnight Rose: the selected palette. The wall, the two entry panels, the
+   cards, the inputs and the four note stocks each have their own colour. */
+:root,
+html[data-theme="dark"] {
+  --paper: #101d3a;
+  --surface: #101d3a;
+  --surface-2: #e9a7b8;
+  --ink: #f6f2e8;
+  --ink-2: #ccd7e9;
+  --muted: #94a5c2;
+  --line: #2c426c;
+  --line-strong: #2c426c;
+  --accent: #c8fa00;
+  --accent-ink: #141900;
+  --accent-soft: #f2df9d;
+  --good: #c8fa00;
+  --shadow: 5px 5px 0 rgba(0, 0, 0, 0.28);
+  --shadow-lift: 7px 7px 0 rgba(0, 0, 0, 0.36);
+  --note-1: #d8c9f2;
+  --note-2: #f6c1a8;
+  --note-3: #d9eea1;
+  --note-4: #b8d7f0;
+}
+
+body {
+  background-color: #101d3a;
+  color: #f6f2e8;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--ink) 13%, transparent) 1px,
+    transparent 0
+  );
+}
+
+.topbar {
+  background: #101d3a;
+  border-bottom-color: #2c426c;
+  color: #f6f2e8;
+}
+
+.testnet-tag {
+  background: #e9a7b8;
+  color: #141900;
+  border-color: #f6f2e8;
+}
+
+/* Feedback cards and the wall card. */
+.card {
+  --paper: #f8f3e6;
+  --surface: #a9ddd6;
+  --surface-2: #f2df9d;
+  --ink: #141900;
+  --ink-2: #194b46;
+  --muted: #35645f;
+  --line: #6f9e98;
+  --line-strong: #4a7f78;
+  --accent: #c8fa00;
+  --accent-ink: #141900;
+  --accent-soft: #d8c9f2;
+  --good: #141900;
+  background: #a9ddd6;
+  color: #141900;
+}
+
+/* The two entry panels share one rose stock. */
+.finder,
+.finder.primary,
+.finder-grid > .card {
+  --paper: #f8f3e6;
+  --surface: #e9a7b8;
+  --surface-2: #f2df9d;
+  --ink: #141900;
+  --ink-2: #5b2632;
+  --muted: #7a4050;
+  --line: #c58d9d;
+  --line-strong: #8f5868;
+  --accent: #c8fa00;
+  --accent-ink: #141900;
+  --accent-soft: #f2df9d;
+  --good: #141900;
+  background: #e9a7b8;
+  color: #141900;
+}
+
+/* Notes are four pastel stocks, all with dark ink. */
+.post {
+  --paper: #f8f3e6;
+  --surface: #a9ddd6;
+  --surface-2: #f2df9d;
+  --ink: #141900;
+  --ink-2: #3e3624;
+  --muted: #5b513a;
+  --line: #9c8f75;
+  --line-strong: #756a53;
+  --accent: #c8fa00;
+  --accent-ink: #141900;
+  --accent-soft: #f8f3e6;
+  --good: #141900;
+  color: #141900;
+}
+
+.fog-verified-card { background: #a9ddd6; }
+
+/* Inputs are butter in every panel and card. */
+.input,
+.textarea {
+  background: #f2df9d;
+  color: #141900;
+  border-color: #141900;
+}
+.input::placeholder,
+.textarea::placeholder { color: #5b513a; }
+.input:focus,
+.textarea:focus {
+  background: #f2df9d;
+  border-color: #141900;
+  box-shadow: 0 0 0 3px rgba(20, 25, 0, 0.18);
+}

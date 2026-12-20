@@ -17,20 +17,6 @@ function short(addr: string) {
 }
 
 export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInApp, meVerified }: Props) {
-  const [dark, setDark] = useState(() => {
-    // A link can select the theme, which also makes screenshots and shared links
-    // land in the state they describe.
-    const fromUrl = new URLSearchParams(window.location.search).get("theme");
-    if (fromUrl === "dark") return true;
-    if (fromUrl === "light") return false;
-    return document.documentElement.dataset.theme === "dark";
-  });
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.setItem("onwallz.theme", dark ? "dark" : "light");
-  }, [dark]);
-
   const [waited, setWaited] = useState(0);
   useEffect(() => {
     if (wallet.status !== "discovering") {
@@ -130,14 +116,6 @@ export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInAp
         </span>
       )}
 
-      <button
-        className="btn ghost sm"
-        onClick={() => setDark(!dark)}
-        aria-label={dark ? "switch to light" : "switch to dark"}
-        title={dark ? "light" : "dark"}
-      >
-        {dark ? "☾" : "☀"}
-      </button>
     </header>
   );
 }

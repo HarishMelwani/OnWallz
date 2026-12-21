@@ -105,12 +105,25 @@ async function feeOptions(
   const wallet = getWallet();
   if (!wallet) throw new Error("connect a wallet before sending");
   try {
-    const { privateFpcForWallet, privateFeeForCall } = await import("./privateFee");
+    const { privateFpcForWallet, privateFeeForCall, privateFeeBalance } = await import("./privateFee");
     const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
-    const fee = await privateFeeForCall(call, from, paymentMethod);
-    return { fee };
+    // Testnet demo: a user with no private credit can still use the sponsored
+    // demo payer. Once they have credit, every send goes through the shared FPC.
+    if ((await privateFeeBalance(wallet, from)) === 0n) {
+      const sponsor = await sponsorFeeOptions();
+      if (sponsor) return sponsor;
+    }
+    return { fee: await privateFeeForCall(call, from, paymentMethod) };
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
+    // Never let a testnet-only registration/read problem block the demo fee path.
+    if (config.hasSponsor() && !/Balance too low/i.test(raw)) {
+      const sponsor = await sponsorFeeOptions();
+      if (sponsor) {
+        console.warn("[onwallz] private fee unavailable, using the testnet demo payer:", raw);
+        return sponsor;
+      }
+    }
     if (/Balance too low/i.test(raw)) {
       throw new Error("this wallet has no private Fee Juice credit. Add Fee Juice to your private balance before sending.");
     }
@@ -123,6 +136,63 @@ async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> 
   const fee = await feeOptions(call, from);
   const interaction = call as { send: (opts: unknown) => Promise<unknown> };
   return interaction.send({ from, ...SEND_OPTS, ...fee });
+}
+
+/**
+ * Claim an L1 deposit and mint it into the user's private balance in the shared
+ * wFJ FPC. On testnet this can be paid by the sponsored FPC; with an existing
+ * private FPC balance it pays for itself. First-time mainnet activation needs
+ * a separate self-paying claim and is not enabled here yet.
+ */
+export async function creditPrivateFee(
+  claim: { amount: string; salt: string; leafIndex: string },
+  from: string,
+): Promise<void> {
+  if (!config.hasFpc()) throw new Error("private fee juice is not enabled in this build");
+  const wallet = getWallet();
+  if (!wallet) throw new Error("connect a wallet first");
+  const owner = AztecAddress.fromStringUnsafe(from);
+  const { privateFpcForWallet, privateFeeBalance, MAX_PRIVATE_FEE_PER_TX } = await import("./privateFee");
+  const { deriveBridgeSecret } = await import("./privateFee");
+  const { BatchCall } = await import("@aztec-labs/aztec.js/contracts");
+  const { FeeJuiceContract } = await import("@aztec-labs/aztec.js/protocol");
+  const { PrivateFPCContract, estimateGasSettings, FPCFeePaymentMethod } = await import(
+    "@alejoamiras/private-fee-juice"
+  );
+  const { createAztecNodeClient } = await import("@aztec-labs/aztec.js/node");
+  const fpcInfo = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
+  const fpc = PrivateFPCContract.at(fpcInfo.address, wallet as never);
+  const feeJuice = FeeJuiceContract.withWallet(wallet as never);
+  const amount = BigInt(claim.amount);
+  const salt = Fr.fromString(claim.salt);
+  const leafIndex = Fr.fromString(claim.leafIndex);
+  const { secret } = await deriveBridgeSecret(salt, owner);
+  const batch = new BatchCall(wallet as never, [
+    feeJuice.methods.claim(fpcInfo.address, amount, secret, leafIndex),
+    fpc.methods.mint(amount, salt, leafIndex),
+  ]);
+
+  let fee: Record<string, unknown>;
+  const sponsor = await sponsorFeeOptions();
+  if (sponsor) {
+    fee = sponsor;
+  } else {
+    const balance = await privateFeeBalance(wallet, owner);
+    if (balance === 0n) {
+      throw new Error(
+        "this deposit is ready, but first-time activation needs the testnet sponsor or a separate self-paying claim; no sponsor is available here",
+      );
+    }
+    const paymentMethod = new FPCFeePaymentMethod(fpcInfo.address);
+    const gasSettings = await estimateGasSettings(batch as never, {
+      aztecNode: createAztecNodeClient(config.NODE_URL),
+      from: owner,
+      paymentMethod,
+      maxAcceptableGasCost: MAX_PRIVATE_FEE_PER_TX,
+    });
+    fee = { fee: { paymentMethod, gasSettings } };
+  }
+  await batch.send({ from: owner, ...fee } as never);
 }
 
 const SEND_OPTS = {} as const;

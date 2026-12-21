@@ -15,11 +15,9 @@ import {
   PrivateFPCContract,
   registerPrivateContract,
 } from "@alejoamiras/private-fee-juice";
-import { NODE_URL } from "./config";
+import { CANONICAL_FPC_ADDRESS, NODE_URL } from "./config";
 
-/** Canonical Aztec 6.0.0 wFJ FPC: salt 1, no deployment needed. */
-export const CANONICAL_FPC_ADDRESS =
-  "0x0516ebb4f9c7988eb3cf6dd9459a47556f7a92db06b17cfa47ffb37fd35c6915";
+export { CANONICAL_FPC_ADDRESS };
 export const CANONICAL_FPC_SALT = "0x0000000000000000000000000000000000000000000000000000000000000001";
 
 /** Must match DOM_SEP__FPC_BRIDGE_SECRET in PrivateFPC. */

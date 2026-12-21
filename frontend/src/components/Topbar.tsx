@@ -9,6 +9,7 @@ type Props = {
   onConnect: () => void;
   onDisconnect: () => void;
   onOpenInApp: () => void;
+  onOpenFees: () => void;
   meVerified: boolean;
 };
 
@@ -16,7 +17,7 @@ function short(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
-export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInApp, meVerified }: Props) {
+export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInApp, onOpenFees, meVerified }: Props) {
   const [waited, setWaited] = useState(0);
   useEffect(() => {
     if (wallet.status !== "discovering") {
@@ -65,6 +66,16 @@ export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInAp
       <a className="btn ghost sm" href="#/feed" style={{ marginLeft: 8 }}>
         feed
       </a>
+
+      <button
+        className="btn ghost sm"
+        type="button"
+        onClick={onOpenFees}
+        title="private fee juice"
+        style={{ marginLeft: 6 }}
+      >
+        fees
+      </button>
 
 
 

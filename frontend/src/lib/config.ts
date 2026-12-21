@@ -10,13 +10,17 @@ export const CHAIN_ID_OVERRIDE = (import.meta.env.VITE_CHAIN_ID ?? "").trim();
 
 export const VERSION_OVERRIDE = (import.meta.env.VITE_VERSION ?? "").trim();
 
+/** Canonical wFJ PrivateFPC for Aztec 6.0.0: salt 1, no deployment. */
+export const CANONICAL_FPC_ADDRESS =
+  "0x0516ebb4f9c7988eb3cf6dd9459a47556f7a92db06b17cfa47ffb37fd35c6915";
+
 /**
- * Optional private-fee gate. When set to the canonical wFJ PrivateFPC address,
- * transactions are paid by that shared FPC instead of the user's wallet, so the
- * on-chain fee payer stops pointing at the author. Empty keeps the testnet
- * sponsored demo path / normal wallet payment.
+ * Private-fee gate. Empty means the canonical shared FPC; set VITE_FPC_ADDRESS
+ * to the zero address to turn private fees off for a network.
  */
-export const FPC_ADDRESS = (import.meta.env.VITE_FPC_ADDRESS ?? "").trim();
+const configuredFpc = (import.meta.env.VITE_FPC_ADDRESS ?? "").trim();
+export const FPC_ADDRESS =
+  configuredFpc === `0x${"0".repeat(64)}` ? "" : configuredFpc || CANONICAL_FPC_ADDRESS;
 
 /**
  * Testnet demo aid only. The canonical sponsored fee contract pays for the transaction,

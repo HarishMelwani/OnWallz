@@ -395,6 +395,8 @@ export default function App() {
         onConnect={connect}
         onDisconnect={disconnect}
         onOpenInApp={() => setInAppOpen(true)}
+        onOpenFeeBridge={() => setFeeBridgeOpen(true)}
+        onOpenFeeSelection={() => setFeeSelectionOpen(true)}
         meVerified={meVerified}
       />
 
@@ -464,8 +466,6 @@ export default function App() {
             onConnect={connect}
             walletConnected={wallet.status === "connected"}
             address={knownAddress}
-            onOpenFeeBridge={() => setFeeBridgeOpen(true)}
-            onOpenFeeSelection={() => setFeeSelectionOpen(true)}
           />
         )}
 

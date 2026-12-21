@@ -19,8 +19,6 @@ type Props = {
   onConnect: () => void;
   walletConnected: boolean;
   address: string | null;
-  onOpenFeeBridge: () => void;
-  onOpenFeeSelection: () => void;
 };
 
 export function Home({
@@ -32,8 +30,6 @@ export function Home({
   onConnect,
   walletConnected,
   address,
-  onOpenFeeBridge,
-  onOpenFeeSelection,
 }: Props) {
   const [handleDraft, setHandleDraft] = useState("");
   const [creating, setCreating] = useState(false);
@@ -51,20 +47,6 @@ export function Home({
   const verifiedNames = new Set(
     walls.filter((w) => verifiedWalls.has(w.wall)).map((w) => w.name.toLowerCase()),
   );
-  const homeActions = (
-    <div className="row" style={{ marginTop: 18, gap: 8, flexWrap: "wrap" }}>
-      <a className="btn" href="#/feed" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-        feed
-      </a>
-      <button className="btn" type="button" onClick={onOpenFeeBridge}>
-        fee bridge
-      </button>
-      <button className="btn" type="button" onClick={onOpenFeeSelection}>
-        fee selection
-      </button>
-    </div>
-  );
-
 
   // The registry of walls that actually exist, so the search can only offer those.
   useEffect(() => {
@@ -336,7 +318,6 @@ export function Home({
           <p className="lede" style={{ marginTop: 14 }}>
             Your wall is controlled by the people who write on it, not by you.
           </p>
-          {homeActions}
         </section>
 
         {walletError && <WalletProblem error={walletError} onConnect={onConnect} />}
@@ -378,7 +359,6 @@ export function Home({
           <span className="chip">{todayCount} written today</span>
           <span className="chip">{wallCount} walls</span>
         </div>
-        {homeActions}
       </section>
 
       {waiting.length > 0 && (

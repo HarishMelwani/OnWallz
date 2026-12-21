@@ -9,6 +9,8 @@ type Props = {
   onConnect: () => void;
   onDisconnect: () => void;
   onOpenInApp: () => void;
+  onOpenFeeBridge: () => void;
+  onOpenFeeSelection: () => void;
   meVerified: boolean;
 };
 
@@ -16,7 +18,7 @@ function short(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
-export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInApp, meVerified }: Props) {
+export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInApp, onOpenFeeBridge, onOpenFeeSelection, meVerified }: Props) {
   const [waited, setWaited] = useState(0);
   useEffect(() => {
     if (wallet.status !== "discovering") {
@@ -65,6 +67,26 @@ export function Topbar({ me, wallet, onHome, onConnect, onDisconnect, onOpenInAp
       <a className="btn ghost sm" href="#/feed" style={{ marginLeft: 8 }}>
         feed
       </a>
+
+      <button
+        className="btn ghost sm"
+        type="button"
+        onClick={onOpenFeeBridge}
+        title="fee bridge"
+        style={{ marginLeft: 6 }}
+      >
+        fee bridge
+      </button>
+
+      <button
+        className="btn ghost sm"
+        type="button"
+        onClick={onOpenFeeSelection}
+        title="fee selection"
+        style={{ marginLeft: 6 }}
+      >
+        fee selection
+      </button>
 
 
 

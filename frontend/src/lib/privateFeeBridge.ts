@@ -223,23 +223,45 @@ export async function fundPrivateFee(params: FundPrivateFeeParams): Promise<Fund
   const l1 = await connectL1(network.chainId);
   onStatus(`L1 wallet ${l1.address.slice(0, 6)}…${l1.address.slice(-4)} connected`);
 
-  const [{ L1FeeJuicePortalManager }, { createLogger }, { FeeJuicePortalAbi }, { getContract, parseEventLogs }] =
-    await Promise.all([
-      import("@aztec-labs/aztec.js/ethereum"),
-      import("@aztec-labs/foundation/log"),
-      import("@aztec-foundation/l1-artifacts/FeeJuicePortalAbi"),
-      import("viem"),
-    ]);
-  const logger = createLogger("onwallz-private-fee");
-  const manager = new L1FeeJuicePortalManager(
-    network.portal as never,
-    network.feeJuice as never,
-    network.feeAssetHandler as never,
-    l1.client as never,
-    logger,
-  );
-  const tokenManager = manager.getTokenManager();
-  const mintAmount = network.feeAssetHandler ? await tokenManager.getMintAmount() : undefined;
+  const [
+    { FeeJuicePortalAbi },
+    { FeeAssetHandlerAbi },
+    { TestERC20Abi },
+    { getContract, parseEventLogs },
+  ] = await Promise.all([
+    import("@aztec-foundation/l1-artifacts/FeeJuicePortalAbi"),
+    import("@aztec-foundation/l1-artifacts/FeeAssetHandlerAbi"),
+    import("@aztec-foundation/l1-artifacts/TestERC20Abi"),
+    import("viem"),
+  ]);
+
+  type HandlerContract = {
+    read: { mintAmount(): Promise<bigint> };
+    write: { mint(args: readonly [`0x${string}`]): Promise<`0x${string}`> };
+  };
+  type TokenContract = {
+    read: { balanceOf(args: readonly [`0x${string}`]): Promise<bigint> };
+    write: { approve(args: readonly [`0x${string}`, bigint]): Promise<`0x${string}`> };
+  };
+  const waitReceipt = (hash: `0x${string}`) =>
+    (l1.client as {
+      waitForTransactionReceipt(args: { hash: `0x${string}` }): Promise<{ logs: unknown[] }>;
+    }).waitForTransactionReceipt({ hash });
+
+  const handler = network.feeAssetHandler
+    ? (getContract({
+        address: network.feeAssetHandler as `0x${string}`,
+        abi: FeeAssetHandlerAbi,
+        client: l1.client as never,
+      }) as unknown as HandlerContract)
+    : null;
+  const token = getContract({
+    address: network.feeJuice as `0x${string}`,
+    abi: TestERC20Abi,
+    client: l1.client as never,
+  }) as unknown as TokenContract;
+
+  const mintAmount = handler ? await handler.read.mintAmount() : undefined;
   let amount = params.amount;
   if (amount === undefined) {
     if (mintAmount === undefined) throw new Error("choose how much private Fee Juice to add");
@@ -253,12 +275,15 @@ export async function fundPrivateFee(params: FundPrivateFeeParams): Promise<Fund
   }
   onStatus(`using ${feeAmountText(amount)} Fee Juice`);
 
-  let balance = await tokenManager.getL1TokenBalance(l1.address);
+  let balance = await token.read.balanceOf([l1.address]);
   if (balance < amount) {
-    if (network.feeAssetHandler && mintAmount !== undefined && amount === mintAmount) {
+    if (handler && mintAmount !== undefined && amount === mintAmount) {
       onStatus("minting test Fee Juice from the L1 faucet…");
-      await tokenManager.mint(l1.address);
-      balance = await tokenManager.getL1TokenBalance(l1.address);
+      // Use the browser wallet's eth_sendTransaction path directly. The Aztec
+      // L1 helper signs raw txs via eth_signTransaction, which extensions do not
+      // expose; these calls go through normal wallet transactions instead.
+      await waitReceipt(await handler.write.mint([l1.address]));
+      balance = await token.read.balanceOf([l1.address]);
     }
     if (balance < amount) {
       throw new Error(
@@ -268,7 +293,9 @@ export async function fundPrivateFee(params: FundPrivateFeeParams): Promise<Fund
   }
 
   onStatus("approving the Fee Juice portal…");
-  await tokenManager.approve(amount, network.portal as `0x${string}`, "FeeJuice Portal");
+  await waitReceipt(
+    await token.write.approve([network.portal as `0x${string}`, amount]),
+  );
 
   const salt = Fr.random();
   const claimerAddress = AztecAddress.fromStringUnsafe(claimer);

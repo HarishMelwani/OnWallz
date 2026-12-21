@@ -65,6 +65,7 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
  * path is available, the send fails instead of silently leaking the wallet.
  */
 let sharedFeeMethod: unknown = null;
+let sharedFeeError: string | null = null;
 
 async function sharedFeeOptions(): Promise<Record<string, unknown> | null> {
   if (!config.hasSponsor()) return null;
@@ -87,6 +88,7 @@ async function sharedFeeOptions(): Promise<Record<string, unknown> | null> {
     sharedFeeMethod = new SponsoredFeePaymentMethod(sponsor);
     return { fee: { paymentMethod: sharedFeeMethod } };
   } catch (err) {
+    sharedFeeError = err instanceof Error ? err.message : String(err);
     console.warn("[onwallz] shared Fee Juice fallback unavailable:", err);
     return null;
   }
@@ -113,7 +115,7 @@ async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> 
   const shared = await sharedFeeOptions();
   if (!shared) {
     throw new Error(
-      "the in-app wallet can only use the testnet Sponsor fee payer, and Sponsor is not available on this network.",
+      `the in-app wallet can only use the testnet Sponsor fee payer, and Sponsor is not available on this network${sharedFeeError ? `: ${sharedFeeError}` : ""}.`,
     );
   }
   return interaction.send({ from, ...SEND_OPTS, ...requireFee(shared) });

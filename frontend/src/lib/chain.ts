@@ -95,55 +95,9 @@ async function sharedFeeOptions(): Promise<Record<string, unknown> | null> {
 function requireFee(fee: Record<string, unknown>): Record<string, unknown> {
   const paymentMethod = (fee as { fee?: { paymentMethod?: unknown } }).fee?.paymentMethod;
   if (!paymentMethod) {
-    throw new Error("no private Fee Juice or shared Fee Juice fallback is available; direct wallet fee payment is disabled");
+    throw new Error("no shared Fee Juice sponsor is available; direct wallet fee payment is disabled");
   }
   return fee;
-}
-
-async function feeOptions(
-  call: unknown,
-  from: AztecAddress,
-): Promise<Record<string, unknown>> {
-
-  const { getFeeMode } = await import("./feeMode");
-  if (getFeeMode() === "sponsor") {
-    const shared = await sharedFeeOptions();
-    if (!shared) {
-      throw new Error(
-        "Sponsor fee payment is not available on this network. Switch the fee mode to Private Fee Juice.",
-      );
-    }
-    return requireFee(shared);
-  }
-
-  if (!config.hasFpc()) {
-    throw new Error("Private Fee Juice is not enabled in this build. Switch the fee mode to Sponsor (testnet).");
-  }
-  const wallet = getWallet();
-  if (!wallet) throw new Error("connect a wallet before sending");
-  try {
-    const { privateFpcForWallet, privateFeeForCall } = await import("./privateFee");
-    const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
-    // Nulo prices and simulates the transaction itself before showing approval.
-    // Running our own estimation first makes Nulo simulate twice, delaying the
-    // approval by a full simulation round-trip. The embedded wallet does not
-    // price itself, so keep the tight estimate and cap there.
-    if (!isInAppWallet()) {
-      return requireFee({ fee: { paymentMethod } });
-    }
-    return requireFee({ fee: await privateFeeForCall(call, from, paymentMethod) });
-  } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (/Balance too low/i.test(raw)) {
-      throw new Error(
-        "no private Fee Juice credit for this wallet. Add Private Fee Juice in fees, or switch the fee mode to Sponsor (testnet).",
-      );
-    }
-    if (/maxAcceptableGasCost|gas cost|exceeds/i.test(raw)) {
-      throw new Error(`private Fee Juice fee check failed: ${raw}`);
-    }
-    throw new Error(`could not pay with private Fee Juice: ${raw}`);
-  }
 }
 
 /** Send one interaction through the active fee path. */
@@ -154,8 +108,15 @@ async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> 
   if (!isInAppWallet()) {
     return interaction.send({ from, ...SEND_OPTS });
   }
-  const fee = requireFee(await feeOptions(call, from));
-  return interaction.send({ from, ...SEND_OPTS, ...fee });
+  // The in-app wallet is the test wallet: it only uses the shared testnet
+  // Sponsor payer. No private Fee Juice and no direct wallet fee payment.
+  const shared = await sharedFeeOptions();
+  if (!shared) {
+    throw new Error(
+      "the in-app wallet can only use the testnet Sponsor fee payer, and Sponsor is not available on this network.",
+    );
+  }
+  return interaction.send({ from, ...SEND_OPTS, ...requireFee(shared) });
 }
 
 /**

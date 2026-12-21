@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { FPC_ADDRESS, hasFpc, hasSponsor } from "../lib/config";
+import { FPC_ADDRESS, hasFpc } from "../lib/config";
 import { getWallet, isInAppWallet } from "../lib/wallet";
-import { getFeeMode, setFeeMode, type FeeMode } from "../lib/feeMode";
 
 type Props = {
   address: string | null;
@@ -47,7 +46,6 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
   const dialogRef = useRef<HTMLDivElement>(null);
   const [l1, setL1] = useState<L1Connection | null>(null);
   const [l1Busy, setL1Busy] = useState(false);
-  const [mode, setMode] = useState<FeeMode>(() => getFeeMode());
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingClaim | null>(null);
@@ -94,7 +92,7 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
   }
 
   async function refreshBalance() {
-    if (!walletConnected || !address || !hasFpc()) return;
+    if (!walletConnected || !address || !hasFpc() || isInAppWallet()) return;
     const wallet = getWallet();
     if (!wallet) return;
     setBalanceError(null);
@@ -149,8 +147,6 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
       await chain.creditPrivateFee(claim, address);
       bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
-      setFeeMode("private");
-      setMode("private");
       await refreshBalance();
       setSuccess(`added ${formatFee(BigInt(claim.amount))} Fee Juice to your private balance`);
       setStatus("");
@@ -177,8 +173,6 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
       await chain.creditPrivateFee(pending, address);
       bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
-      setFeeMode("private");
-      setMode("private");
       await refreshBalance();
       setSuccess("private Fee Juice credit is ready");
       setStatus("");
@@ -215,47 +209,19 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
         <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
           Private Fee Juice uses your private balance in the shared wFJ FPC. Sponsor uses
           the shared testnet payer and is weaker for privacy. With Nulo, choose the fee
-          option in Nulo&rsquo;s approval; the in-app wallet uses the selection here.
+          option in Nulo&rsquo;s approval. The in-app test wallet always uses Sponsor.
         </p>
 
         {walletConnected && !inApp ? (
           <p className="hint" style={{ margin: 0 }}>
             Nulo asks you to choose Private Fee Juice or Sponsor in its transaction approval.
           </p>
-        ) : (
-          <div className="stack" style={{ gap: 6 }}>
-            <p className="hint" style={{ margin: 0 }}>fee payment</p>
-            <div className="row" style={{ gap: 6 }}>
-              <button
-                type="button"
-                className={`btn sm${mode === "private" ? " primary" : " ghost"}`}
-                onClick={() => {
-                  setMode("private");
-                  setFeeMode("private");
-                }}
-              >
-                private Fee Juice
-              </button>
-              <button
-                type="button"
-                className={`btn sm${mode === "sponsor" ? " primary" : " ghost"}`}
-                onClick={() => {
-                  setMode("sponsor");
-                  setFeeMode("sponsor");
-                }}
-                disabled={!hasSponsor()}
-                title={hasSponsor() ? "testnet shared payer" : "not available on this network"}
-              >
-                sponsor
-              </button>
-            </div>
-            <p className="hint" style={{ margin: 0 }}>
-              {mode === "private"
-                ? "sends use your private Fee Juice balance; if it is empty, add credit below."
-                : "sends use the testnet shared Sponsor payer."}
-            </p>
-          </div>
-        )}
+        ) : inApp ? (
+          <p className="hint" style={{ margin: 0 }}>
+            In-app wallet fees use the testnet Sponsor only. Private Fee Juice funding is for
+            external wallets such as Nulo.
+          </p>
+        ) : null}
 
         {!hasFpc() && (
           <p className="hint" style={{ margin: 0 }}>
@@ -263,7 +229,7 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
           </p>
         )}
 
-        {hasFpc() && (
+        {hasFpc() && !(walletConnected && inApp) && (
           <>
             <div className="stack" style={{ gap: 8 }}>
               <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>

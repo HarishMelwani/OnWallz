@@ -207,7 +207,8 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
 
         <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
           Fees are paid by the shared wFJ Fee Payment Contract, so the public fee payer is
-          the same for everyone. Connect both wallets, then bridge.
+          the same for everyone. Your private Fee Juice is used first; if it is empty, the
+          shared testnet Fee Juice fallback is used. Your wallet is never the fee payer.
         </p>
 
         {!hasFpc() && (

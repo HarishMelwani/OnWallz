@@ -57,17 +57,18 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
  */
 
 /**
- * Fee payment through the shared wFJ PrivateFPC.
+ * Fee payment has exactly two paths:
+ *   1. the user's private Fee Juice balance in the shared wFJ PrivateFPC;
+ *   2. the shared Fee Juice fallback (the testnet SponsoredFPC).
  *
- * The canonical FPC is a private-only contract with no owner and no public
- * surface: it pays the fee, so every user's public `fee_payer` is the same
- * address. Testnet's sponsored payer is a separate demo path.
+ * The user's own wallet is never allowed to become the fee payer. If neither
+ * path is available, the send fails instead of silently leaking the wallet.
  */
-let sponsorMethod: unknown = null;
+let sharedFeeMethod: unknown = null;
 
-async function sponsorFeeOptions(): Promise<Record<string, unknown> | null> {
+async function sharedFeeOptions(): Promise<Record<string, unknown> | null> {
   if (!config.hasSponsor()) return null;
-  if (sponsorMethod) return { fee: { paymentMethod: sponsorMethod } };
+  if (sharedFeeMethod) return { fee: { paymentMethod: sharedFeeMethod } };
   const wallet = getWallet();
   if (!wallet) return null;
   try {
@@ -83,57 +84,64 @@ async function sponsorFeeOptions(): Promise<Record<string, unknown> | null> {
     const instance = await node.getContract(sponsor);
     if (!instance) return null;
     await wallet.registerContract(instance, SponsoredFPCContractArtifact);
-    sponsorMethod = new SponsoredFeePaymentMethod(sponsor);
-    return { fee: { paymentMethod: sponsorMethod } };
+    sharedFeeMethod = new SponsoredFeePaymentMethod(sponsor);
+    return { fee: { paymentMethod: sharedFeeMethod } };
   } catch (err) {
-    console.warn("[onwallz] sponsored fees unavailable, falling back to your wallet:", err);
+    console.warn("[onwallz] shared Fee Juice fallback unavailable:", err);
     return null;
   }
+}
+
+function requireFee(fee: Record<string, unknown>): Record<string, unknown> {
+  const paymentMethod = (fee as { fee?: { paymentMethod?: unknown } }).fee?.paymentMethod;
+  if (!paymentMethod) {
+    throw new Error("no private Fee Juice or shared Fee Juice fallback is available; direct wallet fee payment is disabled");
+  }
+  return fee;
 }
 
 async function feeOptions(
   call: unknown,
   from: AztecAddress,
 ): Promise<Record<string, unknown>> {
-  if (!config.hasFpc()) {
-    // Testnet demo path only. The sponsored contract sees every transaction it
-    // pays for, which is exactly what the private fee contract removes at mainnet.
-    const sponsor = await sponsorFeeOptions();
-    if (sponsor) return sponsor;
-    return {};
-  }
+  const fallback = async () => {
+    const shared = await sharedFeeOptions();
+    if (shared) return requireFee(shared);
+    throw new Error(
+      "no private Fee Juice credit and no shared Fee Juice fallback are available. Add private Fee Juice before sending; direct wallet fee payment is disabled.",
+    );
+  };
+
+  if (!config.hasFpc()) return fallback();
+
   const wallet = getWallet();
   if (!wallet) throw new Error("connect a wallet before sending");
   try {
     const { privateFpcForWallet, privateFeeForCall, privateFeeBalance } = await import("./privateFee");
     const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
-    // Testnet demo: a user with no private credit can still use the sponsored
-    // demo payer. Once they have credit, every send goes through the shared FPC.
-    if ((await privateFeeBalance(wallet, from)) === 0n) {
-      const sponsor = await sponsorFeeOptions();
-      if (sponsor) return sponsor;
-    }
-    return { fee: await privateFeeForCall(call, from, paymentMethod) };
+    // Private Fee Juice is the priority path. Only an empty balance uses the
+    // shared fallback; the wallet itself is never allowed to pay.
+    if ((await privateFeeBalance(wallet, from)) === 0n) return fallback();
+    return requireFee({ fee: await privateFeeForCall(call, from, paymentMethod) });
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
-    // Never let a testnet-only registration/read problem block the demo fee path.
-    if (config.hasSponsor() && !/Balance too low/i.test(raw)) {
-      const sponsor = await sponsorFeeOptions();
-      if (sponsor) {
-        console.warn("[onwallz] private fee unavailable, using the testnet demo payer:", raw);
-        return sponsor;
-      }
+    const shared = await sharedFeeOptions();
+    if (shared) {
+      console.warn("[onwallz] private Fee Juice unavailable, using the shared Fee Juice fallback:", raw);
+      return requireFee(shared);
     }
     if (/Balance too low/i.test(raw)) {
-      throw new Error("this wallet has no private Fee Juice credit. Add Fee Juice to your private balance before sending.");
+      throw new Error(
+        "this wallet has no private Fee Juice credit and no shared Fee Juice fallback is available. Add private Fee Juice before sending.",
+      );
     }
     throw err;
   }
 }
 
-/** Send one interaction through the active fee path. */
+/** Send one interaction through the active private-or-shared fee path. */
 async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> {
-  const fee = await feeOptions(call, from);
+  const fee = requireFee(await feeOptions(call, from));
   const interaction = call as { send: (opts: unknown) => Promise<unknown> };
   return interaction.send({ from, ...SEND_OPTS, ...fee });
 }
@@ -173,9 +181,9 @@ export async function creditPrivateFee(
   ]);
 
   let fee: Record<string, unknown>;
-  const sponsor = await sponsorFeeOptions();
-  if (sponsor) {
-    fee = sponsor;
+  const shared = await sharedFeeOptions();
+  if (shared) {
+    fee = shared;
   } else {
     const balance = await privateFeeBalance(wallet, owner);
     if (balance === 0n) {
@@ -258,8 +266,10 @@ async function contract(): Promise<Contract> {
 export async function deployWalls(from: string): Promise<string> {
   const wallet = getWallet();
   if (!wallet) throw new Error("connect a wallet first");
-  const deployed = (await Contract.deploy(wallet as never, artifact as never, [AztecAddress.fromStringUnsafe(FOG_REGISTRY)])
-    .send({ from: AztecAddress.fromStringUnsafe(from) })) as {
+  const deployment = Contract.deploy(wallet as never, artifact as never, [
+    AztecAddress.fromStringUnsafe(FOG_REGISTRY),
+  ]);
+  const deployed = (await sendWithFee(deployment, AztecAddress.fromStringUnsafe(from))) as {
     contract?: { address: { toString(): string } };
     instance?: { address: { toString(): string } };
   };

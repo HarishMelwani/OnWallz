@@ -512,14 +512,21 @@ export async function writeOnWall(
   const call = useShort
     ? c.methods.write_short(fields[0], length, nonce, packed.fields[0], packed.length)
     : c.methods.write(fields, length, nonce, packed.fields[0], packed.length);
-  // Simulate first: it costs nothing and turns an opaque wallet error into the real
-  // reason ("no such wall", "your own wall", "already wrote today").
+  // Nulo simulates once itself before showing approval; a separate app-side
+  // preflight makes the approval wait for two simulations. Only the embedded
+  // wallet needs the preflight for friendly revert messages.
+  if (isInAppWallet()) {
+    try {
+      await call.simulate({ from: sender });
+    } catch (err) {
+      throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
+    }
+  }
   try {
-    await call.simulate({ from: sender });
+    await sendWithFee(call, sender);
   } catch (err) {
     throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
   }
-  await sendWithFee(call, sender);
   return nonce.toString();
 }
 
@@ -546,22 +553,19 @@ export async function linkFog(wall: string, label: string, from: string) {
     label: clean,
     from,
   });
-  try {
-    await call.simulate({ from: sender });
-    console.info("[onwallz] link: simulation passed");
-  } catch (err) {
-    console.error("[onwallz] link: simulation failed", err);
+  if (isInAppWallet()) {
     try {
-      console.error(
-        "[onwallz] link: raw error",
-        JSON.stringify(err, Object.getOwnPropertyNames(err as object)),
-      );
-    } catch {
-      console.error("[onwallz] link: raw error (unserializable)", String(err));
+      await call.simulate({ from: sender });
+    } catch (err) {
+      console.error("[onwallz] link: simulation failed", err);
+      throw explainRevert(err, clean);
     }
+  }
+  try {
+    return await sendWithFee(call, sender);
+  } catch (err) {
     throw explainRevert(err, clean);
   }
-  return await sendWithFee(call, sender);
 }
 
 /** Remove the .fog link from a wall you own. The badge goes, the notes stay. */
@@ -570,12 +574,18 @@ export async function unlinkFog(wall: string, from: string) {
   const sender = AztecAddress.fromStringUnsafe(from);
   const wallField = await wallKey(wall, from);
   const call = c.methods.unlink_fog(wallField);
+  if (isInAppWallet()) {
+    try {
+      await call.simulate({ from: sender });
+    } catch (err) {
+      throw explainRevert(err, wall);
+    }
+  }
   try {
-    await call.simulate({ from: sender });
+    return await sendWithFee(call, sender);
   } catch (err) {
     throw explainRevert(err, wall);
   }
-  return await sendWithFee(call, sender);
 }
 
 /** Deterministic wall id for a username, as computed on-chain. */
@@ -599,14 +609,19 @@ export async function replyToPost(wall: string, postId: string, text: string, fr
   const call = useShort
     ? c.methods.reply(key, Fr.fromString(fieldId), fields[0], length)
     : c.methods.reply_long(key, Fr.fromString(fieldId), fields, length);
-  // Same as writes: simulate first so "only the wall owner" reaches the user instead
-  // of the wallet's catch-all error.
+  // Nulo runs its own simulation for approval; skip the duplicate preflight for it.
+  if (isInAppWallet()) {
+    try {
+      await call.simulate({ from: sender });
+    } catch (err) {
+      throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
+    }
+  }
   try {
-    await call.simulate({ from: sender });
+    return await sendWithFee(call, sender);
   } catch (err) {
     throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
   }
-  return await sendWithFee(call, sender);
 }
 
 /**

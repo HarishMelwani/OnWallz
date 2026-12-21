@@ -57,65 +57,72 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
  */
 
 /**
- * Fee payment through the private piggy bank, when one is configured.
+ * Fee payment through the shared wFJ PrivateFPC.
  *
- * The FPC is a contract with no owner and no public surface: it pays the fee, so
- * the transaction's `feePayer` is the same address for everyone. Returns an empty
- * object when no FPC is configured, which keeps normal fee payment intact.
+ * The canonical FPC is a private-only contract with no owner and no public
+ * surface: it pays the fee, so every user's public `fee_payer` is the same
+ * address. Testnet's sponsored payer is a separate demo path.
  */
-let fpcMethod: unknown = null;
-
 let sponsorMethod: unknown = null;
 
-async function feeOptions(required = false): Promise<Record<string, unknown>> {
+async function sponsorFeeOptions(): Promise<Record<string, unknown> | null> {
+  if (!config.hasSponsor()) return null;
+  if (sponsorMethod) return { fee: { paymentMethod: sponsorMethod } };
+  const wallet = getWallet();
+  if (!wallet) return null;
+  try {
+    const [{ SponsoredFeePaymentMethod }, { SponsoredFPCContractArtifact }, { AztecAddress }, { createAztecNodeClient }] =
+      await Promise.all([
+        import("@aztec-labs/aztec.js/fee"),
+        import("@aztec-labs/noir-contracts.js/SponsoredFPC"),
+        import("@aztec-labs/aztec.js/addresses"),
+        import("@aztec-labs/aztec.js/node"),
+      ]);
+    const sponsor = AztecAddress.fromStringUnsafe(config.SPONSOR_ADDRESS);
+    const node = createAztecNodeClient(config.NODE_URL);
+    const instance = await node.getContract(sponsor);
+    if (!instance) return null;
+    await wallet.registerContract(instance, SponsoredFPCContractArtifact);
+    sponsorMethod = new SponsoredFeePaymentMethod(sponsor);
+    return { fee: { paymentMethod: sponsorMethod } };
+  } catch (err) {
+    console.warn("[onwallz] sponsored fees unavailable, falling back to your wallet:", err);
+    return null;
+  }
+}
+
+async function feeOptions(
+  call: unknown,
+  from: AztecAddress,
+): Promise<Record<string, unknown>> {
   if (!config.hasFpc()) {
-    // Testnet demo path: the sponsored contract pays, so nobody needs fee juice. It
-    // also means that contract sees every transaction it pays for, which is exactly
-    // what the private fee contract exists to remove at mainnet.
-    if (config.hasSponsor()) {
-      if (sponsorMethod) return { fee: { paymentMethod: sponsorMethod } };
-      const wallet = getWallet();
-      if (wallet) {
-        try {
-          const [{ SponsoredFeePaymentMethod }, { SponsoredFPCContractArtifact }, { AztecAddress }, { createAztecNodeClient }] =
-            await Promise.all([
-              import("@aztec-labs/aztec.js/fee"),
-              import("@aztec-labs/noir-contracts.js/SponsoredFPC"),
-              import("@aztec-labs/aztec.js/addresses"),
-              import("@aztec-labs/aztec.js/node"),
-            ]);
-          const sponsor = AztecAddress.fromStringUnsafe(config.SPONSOR_ADDRESS);
-          const node = createAztecNodeClient(config.NODE_URL);
-          const instance = await node.getContract(sponsor);
-          if (instance) {
-            await wallet.registerContract(instance, SponsoredFPCContractArtifact);
-            sponsorMethod = new SponsoredFeePaymentMethod(sponsor);
-            return { fee: { paymentMethod: sponsorMethod } };
-          }
-        } catch (err) {
-          console.warn("[onwallz] sponsored fees unavailable, falling back to your wallet:", err);
-        }
-      }
-    }
-    if (required) {
-      throw new Error(
-        "private fees are required but no piggy bank is configured (VITE_FPC_ADDRESS)",
-      );
-    }
+    // Testnet demo path only. The sponsored contract sees every transaction it
+    // pays for, which is exactly what the private fee contract removes at mainnet.
+    const sponsor = await sponsorFeeOptions();
+    if (sponsor) return sponsor;
     return {};
   }
-  if (fpcMethod) return { fee: { paymentMethod: fpcMethod } };
   const wallet = getWallet();
-  if (!wallet) return {};
-  const [{ FPCFeePaymentMethod, registerPrivateContract }, { Fr }] = await Promise.all([
-    import("@alejoamiras/private-fee-juice"),
-    import("@aztec-labs/aztec.js/fields"),
-  ]);
-  const fpc = await registerPrivateContract(wallet, Fr.fromString(config.FPC_DEPLOY_SALT), {
-    assertCanonical: true,
-  });
-  fpcMethod = new FPCFeePaymentMethod(fpc.address);
-  return { fee: { paymentMethod: fpcMethod } };
+  if (!wallet) throw new Error("connect a wallet before sending");
+  try {
+    const { privateFpcForWallet, privateFeeForCall } = await import("./privateFee");
+    const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
+    const fee = await privateFeeForCall(call, from, paymentMethod);
+    return { fee };
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    if (/Balance too low/i.test(raw)) {
+      throw new Error("this wallet has no private Fee Juice credit. Add Fee Juice to your private balance before sending.");
+    }
+    throw err;
+  }
+}
+
+/** Send one interaction through the active fee path. */
+async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> {
+  const fee = await feeOptions(call, from);
+  const interaction = call as { send: (opts: unknown) => Promise<unknown> };
+  return interaction.send({ from, ...SEND_OPTS, ...fee });
 }
 
 const SEND_OPTS = {} as const;
@@ -314,9 +321,7 @@ export async function createWall(name: string, from: string) {
   if (clean.length > 15) throw new Error("username too long");
   const packed = packText(clean);
   const c = await contract();
-  return c.methods
-    .create(packed.fields[0], packed.length)
-    .send({ from: AztecAddress.fromStringUnsafe(from), ...SEND_OPTS, ...(await feeOptions()) } as never);
+  return await sendWithFee(c.methods.create(packed.fields[0], packed.length), AztecAddress.fromStringUnsafe(from));
 }
 
 /**
@@ -433,7 +438,7 @@ export async function writeOnWall(
   } catch (err) {
     throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
   }
-  await call.send({ from: sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
+  await sendWithFee(call, sender);
   return nonce.toString();
 }
 
@@ -475,7 +480,7 @@ export async function linkFog(wall: string, label: string, from: string) {
     }
     throw explainRevert(err, clean);
   }
-  return call.send({ from: sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
+  return await sendWithFee(call, sender);
 }
 
 /** Remove the .fog link from a wall you own. The badge goes, the notes stay. */
@@ -489,7 +494,7 @@ export async function unlinkFog(wall: string, from: string) {
   } catch (err) {
     throw explainRevert(err, wall);
   }
-  return call.send({ from: sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
+  return await sendWithFee(call, sender);
 }
 
 /** Deterministic wall id for a username, as computed on-chain. */
@@ -520,7 +525,7 @@ export async function replyToPost(wall: string, postId: string, text: string, fr
   } catch (err) {
     throw explainRevert(err, wall.trim().replace(/^@/, "").toLowerCase());
   }
-  return call.send({ from: sender, ...SEND_OPTS, ...(await feeOptions()) } as never);
+  return await sendWithFee(call, sender);
 }
 
 /**

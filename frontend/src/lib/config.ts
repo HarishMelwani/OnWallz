@@ -11,14 +11,12 @@ export const CHAIN_ID_OVERRIDE = (import.meta.env.VITE_CHAIN_ID ?? "").trim();
 export const VERSION_OVERRIDE = (import.meta.env.VITE_VERSION ?? "").trim();
 
 /**
- * Optional: the private fee piggy bank. When set, transactions can be paid by a
- * contract that has no owner instead of by the user's wallet, so the on-chain
- * fee payer stops pointing at the author. Empty means "pay fees normally".
+ * Optional private-fee gate. When set to the canonical wFJ PrivateFPC address,
+ * transactions are paid by that shared FPC instead of the user's wallet, so the
+ * on-chain fee payer stops pointing at the author. Empty keeps the testnet
+ * sponsored demo path / normal wallet payment.
  */
 export const FPC_ADDRESS = (import.meta.env.VITE_FPC_ADDRESS ?? "").trim();
-
-/** Deployment salt for the FPC class (canonical value is 0x…01). */
-export const FPC_DEPLOY_SALT = (import.meta.env.VITE_FPC_DEPLOY_SALT ?? "0x01").trim();
 
 /**
  * Testnet demo aid only. The canonical sponsored fee contract pays for the transaction,

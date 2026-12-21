@@ -151,11 +151,11 @@ The contract address is read from `frontend/public/contract.json` at boot, so a 
 
 ## Status
 
-Testnet. The wall model, anonymity, ownership notes, 992-byte notes in tagged logs, on-chain time, the in-app wallet, the loading states, the registered-wall search and Fog verification with green handles are all live. Private fee juice is built and tested and stays behind the mainnet gate.
+Testnet. The wall model, anonymity, ownership notes, 992-byte notes in tagged logs, on-chain time, the in-app wallet, the loading states, the registered-wall search and Fog verification with green handles are all live. The private-fee client path is wired to the canonical wFJ PrivateFPC with tight gas limits; the L1 deposit/credit flow and the mainnet fee gate are still being built.
 
 ## What is not done
 
-- private fees on mainnet, which is the remaining privacy gap
+- private fees on mainnet: the wFJ FPC pay path is wired, but users cannot credit a private Fee Juice balance yet
 - Fog verification proves control of a name, not a person; there is no identity check
 - notifications without a server, so activity is only counted while the app is open
 - an indexer, which the wall registry will want at real scale

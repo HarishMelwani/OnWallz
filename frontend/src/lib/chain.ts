@@ -118,16 +118,42 @@ async function feeOptions(
   if (!wallet) throw new Error("connect a wallet before sending");
   let hasPrivateCredit = false;
   try {
-    const { privateFpcForWallet, privateFeeForCall, privateFeeBalance } = await import("./privateFee");
+    const {
+      privateFpcForWallet,
+      privateFeeForCall,
+      privateFeeBalance,
+      privateFeeHint,
+      setPrivateFeeHint,
+    } = await import("./privateFee");
     const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
-    // Private Fee Juice is the priority path. Only an empty balance uses the
-    // shared fallback; the wallet itself is never allowed to pay.
-    const balance = await privateFeeBalance(wallet, from);
-    if (balance === 0n) return fallback();
+    // Private Fee Juice is the priority path. The balance read is a Nulo
+    // utility round-trip, so after the bridge/balance dialog we cache it and
+    // skip that call on every subsequent send. A stale "1" is corrected by the
+    // Balance-too-low path below.
+    const owner = from.toString();
+    let known = privateFeeHint(owner);
+    if (known === null) {
+      known = (await privateFeeBalance(wallet, from)) > 0n;
+      setPrivateFeeHint(owner, known);
+    }
+    if (!known) return fallback();
     hasPrivateCredit = true;
     return requireFee({ fee: await privateFeeForCall(call, from, paymentMethod) });
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
+    if (hasPrivateCredit && /Balance too low/i.test(raw)) {
+      try {
+        const { setPrivateFeeHint } = await import("./privateFee");
+        setPrivateFeeHint(from.toString(), false);
+      } catch {
+        // ignore storage failure
+      }
+      const shared = await sharedFeeOptions();
+      if (shared) {
+        console.warn("[onwallz] private Fee Juice empty, using the shared fallback");
+        return requireFee(shared);
+      }
+    }
     // If the wallet definitely has private credit, do not silently switch to
     // the shared payer: surface the real private-fee failure instead.
     if (!hasPrivateCredit) {
@@ -211,6 +237,8 @@ export async function creditPrivateFee(
     fee = { fee: { paymentMethod, gasSettings } };
   }
   await batch.send({ from: owner, ...fee } as never);
+  const { setPrivateFeeHint } = await import("./privateFee");
+  setPrivateFeeHint(from, true);
 }
 
 const SEND_OPTS = {} as const;

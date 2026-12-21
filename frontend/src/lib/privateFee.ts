@@ -90,6 +90,30 @@ export async function privateFeeForCall(
   return { paymentMethod, gasSettings };
 }
 
+function privateFeeHintKey(owner: string): string {
+  return `onwallz.privateFee.has.${CANONICAL_FPC_ADDRESS.toLowerCase()}.${owner.toLowerCase()}`;
+}
+
+/** null means this browser has not checked the private balance yet. */
+export function privateFeeHint(owner: string): boolean | null {
+  try {
+    const value = localStorage.getItem(privateFeeHintKey(owner));
+    if (value === "1") return true;
+    if (value === "0") return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setPrivateFeeHint(owner: string, hasCredit: boolean): void {
+  try {
+    localStorage.setItem(privateFeeHintKey(owner), hasCredit ? "1" : "0");
+  } catch {
+    // ignore unavailable storage; the utility read remains the fallback
+  }
+}
+
 export function isPrivateFeeAddress(value: string): boolean {
   return value.toLowerCase() === CANONICAL_FPC_ADDRESS.toLowerCase();
 }

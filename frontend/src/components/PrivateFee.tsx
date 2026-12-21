@@ -102,7 +102,9 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
         import("../lib/privateFee"),
       ]);
       await fee.privateFpcForWallet(wallet, FPC_ADDRESS);
-      setBalance(await fee.privateFeeBalance(wallet, AztecAddress.fromStringUnsafe(address)));
+      const next = await fee.privateFeeBalance(wallet, AztecAddress.fromStringUnsafe(address));
+      fee.setPrivateFeeHint(address, next > 0n);
+      setBalance(next);
     } catch (err) {
       setBalanceError(err instanceof Error ? err.message : String(err));
     }

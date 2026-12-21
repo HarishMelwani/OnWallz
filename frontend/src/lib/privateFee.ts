@@ -79,14 +79,26 @@ export async function privateFeeForCall(
   from: AztecAddress,
   paymentMethod: FPCFeePaymentMethod,
 ): Promise<Record<string, unknown>> {
-  const { estimateGasSettings } = await import("@alejoamiras/private-fee-juice");
+  const [{ estimateGasSettings }, { GasFees, GasSettings }] = await Promise.all([
+    import("@alejoamiras/private-fee-juice"),
+    import("@aztec-labs/stdlib/gas"),
+  ]);
   const node = createAztecNodeClient(NODE_URL);
-  const gasSettings = await estimateGasSettings(call as never, {
+  const estimated = await estimateGasSettings(call as never, {
     aztecNode: node,
     from,
     paymentMethod,
     maxAcceptableGasCost: MAX_PRIVATE_FEE_PER_TX,
   });
+  // The wFJ SDK copies maxFeesPerGas into maxPriorityFeesPerGas. Almost every
+  // transaction sends a zero priority tip, and a lone nonzero tip fingerprints
+  // the transaction, so force the tip to zero unless the user explicitly tips.
+  const gasSettings = new GasSettings(
+    estimated.gasLimits,
+    estimated.teardownGasLimits,
+    estimated.maxFeesPerGas,
+    GasFees.empty(),
+  );
   return { paymentMethod, gasSettings };
 }
 

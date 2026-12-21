@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FPC_ADDRESS, hasFpc, hasSponsor } from "../lib/config";
-import { getWallet } from "../lib/wallet";
+import { getWallet, isInAppWallet } from "../lib/wallet";
 import { getFeeMode, setFeeMode, type FeeMode } from "../lib/feeMode";
 
 type Props = {
@@ -190,6 +190,7 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
     }
   }
 
+  const inApp = isInAppWallet();
   const canActivate = pending && pending.status !== "depositing";
   const canBridge = hasFpc() && Boolean(address) && walletConnected && Boolean(l1?.hasFaucet);
 
@@ -212,43 +213,49 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
         </div>
 
         <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-          Choose how OnWallz pays transaction fees. Your wallet is never the fee payer.
           Private Fee Juice uses your private balance in the shared wFJ FPC. Sponsor uses
-          the shared testnet payer and is weaker for privacy.
+          the shared testnet payer and is weaker for privacy. With Nulo, choose the fee
+          option in Nulo&rsquo;s approval; the in-app wallet uses the selection here.
         </p>
 
-        <div className="stack" style={{ gap: 6 }}>
-          <p className="hint" style={{ margin: 0 }}>fee payment</p>
-          <div className="row" style={{ gap: 6 }}>
-            <button
-              type="button"
-              className={`btn sm${mode === "private" ? " primary" : " ghost"}`}
-              onClick={() => {
-                setMode("private");
-                setFeeMode("private");
-              }}
-            >
-              private Fee Juice
-            </button>
-            <button
-              type="button"
-              className={`btn sm${mode === "sponsor" ? " primary" : " ghost"}`}
-              onClick={() => {
-                setMode("sponsor");
-                setFeeMode("sponsor");
-              }}
-              disabled={!hasSponsor()}
-              title={hasSponsor() ? "testnet shared payer" : "not available on this network"}
-            >
-              sponsor
-            </button>
-          </div>
+        {walletConnected && !inApp ? (
           <p className="hint" style={{ margin: 0 }}>
-            {mode === "private"
-              ? "sends use your private Fee Juice balance; if it is empty, add credit below."
-              : "sends use the testnet shared Sponsor payer."}
+            Nulo asks you to choose Private Fee Juice or Sponsor in its transaction approval.
           </p>
-        </div>
+        ) : (
+          <div className="stack" style={{ gap: 6 }}>
+            <p className="hint" style={{ margin: 0 }}>fee payment</p>
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                type="button"
+                className={`btn sm${mode === "private" ? " primary" : " ghost"}`}
+                onClick={() => {
+                  setMode("private");
+                  setFeeMode("private");
+                }}
+              >
+                private Fee Juice
+              </button>
+              <button
+                type="button"
+                className={`btn sm${mode === "sponsor" ? " primary" : " ghost"}`}
+                onClick={() => {
+                  setMode("sponsor");
+                  setFeeMode("sponsor");
+                }}
+                disabled={!hasSponsor()}
+                title={hasSponsor() ? "testnet shared payer" : "not available on this network"}
+              >
+                sponsor
+              </button>
+            </div>
+            <p className="hint" style={{ margin: 0 }}>
+              {mode === "private"
+                ? "sends use your private Fee Juice balance; if it is empty, add credit below."
+                : "sends use the testnet shared Sponsor payer."}
+            </p>
+          </div>
+        )}
 
         {!hasFpc() && (
           <p className="hint" style={{ margin: 0 }}>

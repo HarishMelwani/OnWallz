@@ -146,10 +146,15 @@ async function feeOptions(
   }
 }
 
-/** Send one interaction through the active private-or-shared fee path. */
+/** Send one interaction through the active fee path. */
 async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> {
-  const fee = requireFee(await feeOptions(call, from));
   const interaction = call as { send: (opts: unknown) => Promise<unknown> };
+  // External Nulo owns its fee card: leave the fee payer unset so Nulo can
+  // show its own Private Fee Juice / Sponsor choice. Naming a payer locks it.
+  if (!isInAppWallet()) {
+    return interaction.send({ from, ...SEND_OPTS });
+  }
+  const fee = requireFee(await feeOptions(call, from));
   return interaction.send({ from, ...SEND_OPTS, ...fee });
 }
 

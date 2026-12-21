@@ -142,6 +142,28 @@ async function connectL1(chainId: number): Promise<{
   return { address, client };
 }
 
+/** Ask the browser's L1 wallet to connect and verify it is on the fee network. */
+export async function connectPrivateFeeL1(): Promise<{
+  address: string;
+  chainId: number;
+  chainName: string;
+  hasFaucet: boolean;
+}> {
+  const network = await readNetwork();
+  const l1 = await connectL1(network.chainId);
+  return {
+    address: l1.address,
+    chainId: network.chainId,
+    chainName:
+      network.chainId === 1
+        ? "Ethereum"
+        : network.chainId === 11155111
+          ? "Sepolia"
+          : `L1 chain ${network.chainId}`,
+    hasFaucet: Boolean(network.feeAssetHandler),
+  };
+}
+
 function pendingKey(claimer: string): string {
   return `${PENDING_PREFIX}${CANONICAL_FPC_ADDRESS.toLowerCase()}.${claimer.toLowerCase()}`;
 }

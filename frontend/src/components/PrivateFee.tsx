@@ -5,10 +5,15 @@ import { getWallet } from "../lib/wallet";
 type Props = {
   address: string | null;
   walletConnected: boolean;
+  onConnectAztec: () => void;
   onClose: () => void;
 };
 
-type Network = { chainId: number; hasFaucet: boolean; chainName: string };
+type L1Connection = {
+  address: string;
+  chainName: string;
+  hasFaucet: boolean;
+};
 
 type PendingClaim = {
   amount: string;
@@ -33,15 +38,19 @@ function formatStored(value: string): string {
   }
 }
 
-export function PrivateFee({ address, walletConnected, onClose }: Props) {
+function short(value: string): string {
+  return value.length > 12 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
+}
+
+export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const [network, setNetwork] = useState<Network | null>(null);
-  const [networkError, setNetworkError] = useState<string | null>(null);
+  const [l1, setL1] = useState<L1Connection | null>(null);
+  const [l1Busy, setL1Busy] = useState(false);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingClaim | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string>("");
+  const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -60,43 +69,10 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
   }, [onClose, busy]);
 
   useEffect(() => {
-    if (!hasFpc()) return;
-    let cancelled = false;
-    void import("../lib/privateFeeBridge")
-      .then((bridge) => bridge.privateFeeNetwork())
-      .then((next) => {
-        if (!cancelled) setNetwork(next);
-      })
-      .catch((err) => {
-        if (!cancelled) setNetworkError(err instanceof Error ? err.message : String(err));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function refreshBalance() {
-    if (!walletConnected || !address || !hasFpc()) return;
-    const wallet = getWallet();
-    if (!wallet) return;
-    setBalanceError(null);
-    try {
-      const [{ AztecAddress }, fee] = await Promise.all([
-        import("@aztec-labs/aztec.js/addresses"),
-        import("../lib/privateFee"),
-      ]);
-      await fee.privateFpcForWallet(wallet, FPC_ADDRESS);
-      setBalance(await fee.privateFeeBalance(wallet, AztecAddress.fromStringUnsafe(address)));
-    } catch (err) {
-      setBalanceError(err instanceof Error ? err.message : String(err));
-    }
-  }
-
-  useEffect(() => {
-    setPending(address ? (loadPending(address) as PendingClaim | null) : null);
+    setPending(address ? loadPending(address) : null);
     setBalance(null);
     void refreshBalance();
-    // intentional: refresh when the connected account changes
+    // refresh whenever the connected Aztec account changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, walletConnected]);
 
@@ -115,36 +91,69 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
     }
   }
 
-  async function fund() {
-    if (!address) return;
+  async function refreshBalance() {
+    if (!walletConnected || !address || !hasFpc()) return;
+    const wallet = getWallet();
+    if (!wallet) return;
+    setBalanceError(null);
+    try {
+      const [{ AztecAddress }, fee] = await Promise.all([
+        import("@aztec-labs/aztec.js/addresses"),
+        import("../lib/privateFee"),
+      ]);
+      await fee.privateFpcForWallet(wallet, FPC_ADDRESS);
+      setBalance(await fee.privateFeeBalance(wallet, AztecAddress.fromStringUnsafe(address)));
+    } catch (err) {
+      setBalanceError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function connectL1() {
+    setL1Busy(true);
+    setError(null);
+    try {
+      const bridge = await import("../lib/privateFeeBridge");
+      const next = await bridge.connectPrivateFeeL1();
+      setL1({
+        address: next.address,
+        chainName: next.chainName,
+        hasFaucet: next.hasFaucet,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setL1Busy(false);
+    }
+  }
+
+  async function bridge() {
+    if (!address || !l1) return;
     setBusy(true);
     setError(null);
     setSuccess(null);
     setStatus("preparing the L1 deposit…");
     try {
-      const bridge = await import("../lib/privateFeeBridge");
-      const claim = await bridge.fundPrivateFee({
+      const bridgeLib = await import("../lib/privateFeeBridge");
+      const claim = await bridgeLib.fundPrivateFee({
         claimer: address,
         amount: undefined,
         onStatus: setStatus,
-        onTxHash: (hash) => setPending((p) => (p ? { ...p, txHash: hash } : p)),
       });
       setPending(claim);
       setStatus("waiting for the L1→L2 message…");
-      await bridge.waitForPrivateFeeMessage(claim.messageHash);
+      await bridgeLib.waitForPrivateFeeMessage(claim.messageHash);
       setStatus("minting private Fee Juice on Aztec…");
       const chain = await import("../lib/chain");
       await chain.creditPrivateFee(claim, address);
-      bridge.clearPendingPrivateFee(address);
+      bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
       await refreshBalance();
       setSuccess(`added ${formatFee(BigInt(claim.amount))} Fee Juice to your private balance`);
       setStatus("");
     } catch (err) {
-      const raw = err instanceof Error ? err.message : String(err);
-      setError(raw);
+      setError(err instanceof Error ? err.message : String(err));
       setStatus("");
-      setPending(loadPending(address) as PendingClaim | null);
+      setPending(loadPending(address));
     } finally {
       setBusy(false);
     }
@@ -156,13 +165,13 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
     setError(null);
     setSuccess(null);
     try {
-      const bridge = await import("../lib/privateFeeBridge");
+      const bridgeLib = await import("../lib/privateFeeBridge");
       setStatus("waiting for the L1→L2 message…");
-      await bridge.waitForPrivateFeeMessage(pending.messageHash);
+      await bridgeLib.waitForPrivateFeeMessage(pending.messageHash);
       setStatus("minting private Fee Juice on Aztec…");
       const chain = await import("../lib/chain");
       await chain.creditPrivateFee(pending, address);
-      bridge.clearPendingPrivateFee(address);
+      bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
       await refreshBalance();
       setSuccess("private Fee Juice credit is ready");
@@ -176,7 +185,7 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
   }
 
   const canActivate = pending && pending.status !== "depositing";
-  const faucetAmount = network?.hasFaucet;
+  const canBridge = hasFpc() && Boolean(address) && walletConnected && Boolean(l1?.hasFaucet);
 
   return (
     <div
@@ -186,7 +195,7 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
       aria-modal="true"
       aria-labelledby="fee-title"
     >
-      <div className="verify-card" style={{ width: "min(560px, 100%)", alignItems: "stretch", textAlign: "left" }}>
+      <div className="verify-card" style={{ width: "min(500px, 100%)", alignItems: "stretch", textAlign: "left" }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <p className="eyebrow" id="fee-title" style={{ margin: 0 }}>
             private fee juice
@@ -198,8 +207,7 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
 
         <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
           Fees are paid by the shared wFJ Fee Payment Contract, so the public fee payer is
-          the same address for every OnWallz user. Your Fee Juice balance is private and
-          can be used by any app that uses the same FPC.
+          the same for everyone. Connect both wallets, then bridge.
         </p>
 
         {!hasFpc() && (
@@ -208,74 +216,83 @@ export function PrivateFee({ address, walletConnected, onClose }: Props) {
           </p>
         )}
 
-        {hasFpc() && !walletConnected && (
-          <p className="hint" style={{ margin: 0 }}>
-            connect a wallet in the top bar first.
-          </p>
-        )}
-
-        {hasFpc() && walletConnected && (
+        {hasFpc() && (
           <>
-            <div className="card pad" style={{ padding: 16, boxShadow: "none" }}>
-              <p className="eyebrow" style={{ margin: 0, marginBottom: 6 }}>
-                your private balance
-              </p>
-              <h3 style={{ margin: 0 }}>
-                {balance === null ? (balanceError ? "unavailable" : "reading…") : `${formatFee(balance)} Fee Juice`}
-              </h3>
-              {balanceError && <p className="hint" style={{ margin: "6px 0 0" }}>{balanceError}</p>}
+            <div className="stack" style={{ gap: 8 }}>
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <span className="hint" style={{ margin: 0 }}>ethereum wallet</span>
+                {l1 ? (
+                  <span className="chip connected mono" title={l1.address}>
+                    <span className="dot" />
+                    {l1.chainName} · {short(l1.address)}
+                  </span>
+                ) : (
+                  <button className="btn sm" type="button" onClick={() => void connectL1()} disabled={l1Busy || busy}>
+                    {l1Busy ? "connecting…" : "connect ethereum"}
+                  </button>
+                )}
+              </div>
+
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <span className="hint" style={{ margin: 0 }}>aztec wallet</span>
+                {walletConnected && address ? (
+                  <span className="chip connected mono" title={address}>
+                    <span className="dot" />
+                    {short(address)}
+                  </span>
+                ) : (
+                  <button className="btn sm" type="button" onClick={onConnectAztec} disabled={busy}>
+                    connect aztec wallet
+                  </button>
+                )}
+              </div>
             </div>
+
+            {walletConnected && address && (
+              <div className="card pad" style={{ padding: 14, boxShadow: "none" }}>
+                <p className="hint" style={{ margin: 0 }}>private balance</p>
+                <h3 style={{ margin: "4px 0 0" }}>
+                  {balance === null ? (balanceError ? "unavailable" : "reading…") : `${formatFee(balance)} Fee Juice`}
+                </h3>
+                {balanceError && <p className="hint" style={{ margin: "6px 0 0" }}>{balanceError}</p>}
+              </div>
+            )}
 
             {pending && (
               <div className="notice" style={{ margin: 0 }}>
                 {pending.status === "depositing"
-                  ? "an L1 deposit is still pending. Check your L1 wallet before starting another."
+                  ? "an L1 deposit is still pending."
                   : `a ready claim is waiting: ${formatStored(pending.amount)} Fee Juice.`}
                 {canActivate && (
                   <div style={{ marginTop: 10 }}>
                     <button className="btn primary sm" type="button" onClick={() => void activatePending()} disabled={busy}>
-                      {busy && status ? status : "activate this credit"}
+                      {busy && status ? status : "activate credit"}
                     </button>
                   </div>
                 )}
               </div>
             )}
 
-            {networkError && <p className="hint" style={{ margin: 0, color: "var(--danger, #b00020)" }}>{networkError}</p>}
-
-            {!network && !networkError && (
-              <p className="hint" style={{ margin: 0 }}>checking the L1 bridge…</p>
+            {l1 && !l1.hasFaucet && (
+              <p className="hint" style={{ margin: 0 }}>
+                mainnet funding is paused; no L1 deposit will be requested yet.
+              </p>
             )}
 
-            {network && (
-              <>
-                {faucetAmount ? (
-                  <>
-                    <p className="hint" style={{ margin: 0 }}>
-                      {network.chainName} testnet faucet adds its fixed test amount once per deposit.
-                    </p>
-                    <button
-                      className="btn primary"
-                      type="button"
-                      onClick={() => void fund()}
-                      disabled={busy || !address || Boolean(canActivate)}
-                    >
-                      {busy ? status || "working…" : "add test private Fee Juice"}
-                    </button>
-                  </>
-                ) : (
-                  <p className="hint" style={{ margin: 0 }}>
-                    mainnet funding is paused until the separate self-paying activation
-                    path is enabled. No L1 deposit will be requested here yet.
-                  </p>
-                )}
-              </>
-            )}
+            <button
+              className="btn primary"
+              type="button"
+              onClick={() => void bridge()}
+              disabled={!canBridge || busy || Boolean(canActivate)}
+            >
+              {busy ? status || "bridging…" : "bridge"}
+            </button>
 
-            <p className="hint" style={{ margin: 0 }}>
-              Requires an Ethereum wallet on {network?.chainName ?? "L1"} for the deposit. The
-              Fee Juice is held by the shared wFJ FPC, not by OnWallz.
-            </p>
+            {!l1 && hasFpc() && (
+              <p className="hint" style={{ margin: 0 }}>
+                connect an Ethereum wallet on the fee network to bridge Fee Juice.
+              </p>
+            )}
           </>
         )}
 

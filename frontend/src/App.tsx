@@ -516,6 +516,7 @@ export default function App() {
         <PrivateFee
           address={knownAddress}
           walletConnected={live}
+          onConnectAztec={() => void connect()}
           onClose={() => setFeesOpen(false)}
         />
       )}

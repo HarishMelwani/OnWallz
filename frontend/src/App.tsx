@@ -9,7 +9,8 @@ import { Wall } from "./components/Wall";
 import { Probe } from "./components/Probe";
 import { Deploy } from "./components/Deploy";
 import { InAppWallet } from "./components/InAppWallet";
-import { PrivateFee } from "./components/PrivateFee";
+import { FeeBridge } from "./components/FeeBridge";
+import { FeeSelection } from "./components/FeeSelection";
 import { useVerifiedHandle } from "./lib/verifiedWalls";
 import { Feed } from "./components/Feed";
 
@@ -34,7 +35,8 @@ export default function App() {
   const [route, setRoute] = useState<Route>(() => parse(window.location.hash));
   const [toast, setToast] = useState<string | null>(null);
   const [inAppOpen, setInAppOpen] = useState(false);
-  const [feesOpen, setFeesOpen] = useState(false);
+  const [feeBridgeOpen, setFeeBridgeOpen] = useState(false);
+  const [feeSelectionOpen, setFeeSelectionOpen] = useState(false);
   // Remembered across reloads so a refresh never looks like "no wall yet".
   // Cleared only by an explicit disconnect.
   const [lastAddress, setLastAddress] = useState<string | null>(() =>
@@ -393,7 +395,6 @@ export default function App() {
         onConnect={connect}
         onDisconnect={disconnect}
         onOpenInApp={() => setInAppOpen(true)}
-        onOpenFees={() => setFeesOpen(true)}
         meVerified={meVerified}
       />
 
@@ -463,6 +464,8 @@ export default function App() {
             onConnect={connect}
             walletConnected={wallet.status === "connected"}
             address={knownAddress}
+            onOpenFeeBridge={() => setFeeBridgeOpen(true)}
+            onOpenFeeSelection={() => setFeeSelectionOpen(true)}
           />
         )}
 
@@ -512,12 +515,19 @@ export default function App() {
         />
       )}
 
-      {feesOpen && (
-        <PrivateFee
+      {feeBridgeOpen && (
+        <FeeBridge
           address={knownAddress}
           walletConnected={live}
           onConnectAztec={() => void connect()}
-          onClose={() => setFeesOpen(false)}
+          onClose={() => setFeeBridgeOpen(false)}
+        />
+      )}
+
+      {feeSelectionOpen && (
+        <FeeSelection
+          walletConnected={live}
+          onClose={() => setFeeSelectionOpen(false)}
         />
       )}
 

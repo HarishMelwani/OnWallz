@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { FPC_ADDRESS, hasFpc, hasSponsor } from "../lib/config";
+import { FPC_ADDRESS, hasFpc } from "../lib/config";
 import { getWallet, isInAppWallet } from "../lib/wallet";
-import { getFeeMode, setFeeMode, type FeeMode } from "../lib/feeMode";
 
 type Props = {
   address: string | null;
@@ -43,10 +42,9 @@ function short(value: string): string {
   return value.length > 12 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
 }
 
-export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }: Props) {
+export function FeeBridge({ address, walletConnected, onConnectAztec, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [l1, setL1] = useState<L1Connection | null>(null);
-  const [mode, setMode] = useState<FeeMode>(() => getFeeMode());
   const [l1Busy, setL1Busy] = useState(false);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -149,10 +147,6 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
       await chain.creditPrivateFee(claim, address);
       bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
-      if (!inApp) {
-        setFeeMode("private");
-        setMode("private");
-      }
       await refreshBalance();
       setSuccess(`added ${formatFee(BigInt(claim.amount))} Fee Juice to your private balance`);
       setStatus("");
@@ -205,7 +199,7 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
       <div className="verify-card" style={{ width: "min(500px, 100%)", alignItems: "stretch", textAlign: "left" }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <p className="eyebrow" id="fee-title" style={{ margin: 0 }}>
-            private fee juice
+            fee bridge
           </p>
           <button className="btn ghost sm" type="button" onClick={onClose} disabled={busy}>
             close
@@ -213,48 +207,15 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
         </div>
 
         <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-          Choose how OnWallz pays transaction fees. Private Fee Juice uses your private
-          balance in the shared wFJ FPC. Sponsor uses the shared testnet payer and is
-          weaker for privacy.
+          Bridge test Fee Juice from L1 into your private balance in the shared wFJ FPC.
+          Use fee selection to choose Private Fee Juice or Sponsor.
         </p>
 
-        {inApp ? (
+        {walletConnected && inApp && (
           <p className="hint" style={{ margin: 0 }}>
-            The in-app test wallet uses the testnet Sponsor payer only.
+            The in-app test wallet uses the testnet Sponsor payer; it does not need Private
+            Fee Juice.
           </p>
-        ) : (
-          <div className="stack" style={{ gap: 6 }}>
-            <p className="hint" style={{ margin: 0 }}>fee payment</p>
-            <div className="row" style={{ gap: 6 }}>
-              <button
-                type="button"
-                className={`btn sm${mode === "private" ? " primary" : " ghost"}`}
-                onClick={() => {
-                  setMode("private");
-                  setFeeMode("private");
-                }}
-              >
-                private Fee Juice
-              </button>
-              <button
-                type="button"
-                className={`btn sm${mode === "sponsor" ? " primary" : " ghost"}`}
-                onClick={() => {
-                  setMode("sponsor");
-                  setFeeMode("sponsor");
-                }}
-                disabled={!hasSponsor()}
-                title={hasSponsor() ? "testnet shared payer" : "not available on this network"}
-              >
-                sponsor
-              </button>
-            </div>
-            <p className="hint" style={{ margin: 0 }}>
-              {mode === "private"
-                ? "Nulo will show only Pay Fee from Private Fee Juice."
-                : "Nulo will show only Sponsor Unconditionally from the shared testnet payer."}
-            </p>
-          </div>
         )}
 
         {!hasFpc() && (

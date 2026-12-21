@@ -19,7 +19,7 @@ import rawArtifact from "../artifacts/onwallz.json";
 import * as config from "./config";
 import { FOG_REGISTRY } from "./fog";
 import { NODE_URL } from "./config";
-import { getWallet } from "./wallet";
+import { getWallet, isInAppWallet } from "./wallet";
 
 /**
  * `aztec compile` emits a raw compilation artifact. Converting it to JSON and
@@ -124,6 +124,13 @@ async function feeOptions(
   try {
     const { privateFpcForWallet, privateFeeForCall } = await import("./privateFee");
     const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
+    // Nulo prices and simulates the transaction itself before showing approval.
+    // Running our own estimation first makes Nulo simulate twice, delaying the
+    // approval by a full simulation round-trip. The embedded wallet does not
+    // price itself, so keep the tight estimate and cap there.
+    if (!isInAppWallet()) {
+      return requireFee({ fee: { paymentMethod } });
+    }
     return requireFee({ fee: await privateFeeForCall(call, from, paymentMethod) });
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);

@@ -28,7 +28,7 @@ export const FPC_BRIDGE_DOMAIN = 3952304070;
  * This is the client-side ceiling for one transaction; it is deliberately
  * independent from whatever the RPC node reports.
  */
-export const MAX_PRIVATE_FEE_PER_TX = 1_000_000_000_000_000_000n; // 1 Fee Juice
+export const MAX_PRIVATE_FEE_PER_TX = 10_000_000_000_000_000_000n; // 10 Fee Juice (testnet currently estimates ~1.5 FJ for writes)
 
 type FpcForWallet = {
   address: AztecAddress;

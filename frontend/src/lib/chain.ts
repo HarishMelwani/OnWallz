@@ -116,26 +116,36 @@ async function feeOptions(
 
   const wallet = getWallet();
   if (!wallet) throw new Error("connect a wallet before sending");
+  let hasPrivateCredit = false;
   try {
     const { privateFpcForWallet, privateFeeForCall, privateFeeBalance } = await import("./privateFee");
     const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
     // Private Fee Juice is the priority path. Only an empty balance uses the
     // shared fallback; the wallet itself is never allowed to pay.
-    if ((await privateFeeBalance(wallet, from)) === 0n) return fallback();
+    const balance = await privateFeeBalance(wallet, from);
+    if (balance === 0n) return fallback();
+    hasPrivateCredit = true;
     return requireFee({ fee: await privateFeeForCall(call, from, paymentMethod) });
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
-    const shared = await sharedFeeOptions();
-    if (shared) {
-      console.warn("[onwallz] private Fee Juice unavailable, using the shared Fee Juice fallback:", raw);
-      return requireFee(shared);
+    // If the wallet definitely has private credit, do not silently switch to
+    // the shared payer: surface the real private-fee failure instead.
+    if (!hasPrivateCredit) {
+      const shared = await sharedFeeOptions();
+      if (shared) {
+        console.warn("[onwallz] could not read private Fee Juice, using the shared fallback:", raw);
+        return requireFee(shared);
+      }
     }
     if (/Balance too low/i.test(raw)) {
       throw new Error(
-        "this wallet has no private Fee Juice credit and no shared Fee Juice fallback is available. Add private Fee Juice before sending.",
+        "your private Fee Juice balance is too low for this transaction's capped fee. Add private Fee Juice before sending.",
       );
     }
-    throw err;
+    if (/maxAcceptableGasCost|gas cost|exceeds/i.test(raw)) {
+      throw new Error(`private Fee Juice fee check failed: ${raw}`);
+    }
+    throw new Error(`could not pay with private Fee Juice: ${raw}`);
   }
 }
 

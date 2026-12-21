@@ -105,20 +105,46 @@ function requireFee(fee: Record<string, unknown>): Record<string, unknown> {
 /** Send one interaction through the active fee path. */
 async function sendWithFee(call: unknown, from: AztecAddress): Promise<unknown> {
   const interaction = call as { send: (opts: unknown) => Promise<unknown> };
-  // External Nulo owns its fee card: leave the fee payer unset so Nulo can
-  // show its own Private Fee Juice / Sponsor choice. Naming a payer locks it.
-  if (!isInAppWallet()) {
-    return interaction.send({ from, ...SEND_OPTS });
+  const wallet = getWallet();
+  if (!wallet) throw new Error("connect a wallet first");
+
+  if (isInAppWallet()) {
+    // The in-app wallet is the test wallet: it only uses the shared testnet
+    // Sponsor payer. No private Fee Juice and no direct wallet fee payment.
+    const shared = await sharedFeeOptions();
+    if (!shared) {
+      throw new Error(
+        `the in-app wallet can only use the testnet Sponsor fee payer, and Sponsor is not available on this network${sharedFeeError ? `: ${sharedFeeError}` : ""}.`,
+      );
+    }
+    return interaction.send({ from, ...SEND_OPTS, ...requireFee(shared) });
   }
-  // The in-app wallet is the test wallet: it only uses the shared testnet
-  // Sponsor payer. No private Fee Juice and no direct wallet fee payment.
-  const shared = await sharedFeeOptions();
-  if (!shared) {
-    throw new Error(
-      `the in-app wallet can only use the testnet Sponsor fee payer, and Sponsor is not available on this network${sharedFeeError ? `: ${sharedFeeError}` : ""}.`,
-    );
+
+  // External Nulo: OnWallz names exactly one payer, so Nulo cannot offer its
+  // own third (wallet Fee Juice) option. Do not pre-simulate here; Nulo prices
+  // the transaction once and shows the single chosen payer in its approval.
+  const { getFeeMode } = await import("./feeMode");
+  if (getFeeMode() === "sponsor") {
+    const shared = await sharedFeeOptions();
+    if (!shared) {
+      throw new Error(
+        `Sponsor fee payment is not available on this network${sharedFeeError ? `: ${sharedFeeError}` : ""}. Switch fees to Private Fee Juice.`,
+      );
+    }
+    return interaction.send({ from, ...SEND_OPTS, ...requireFee(shared) });
   }
-  return interaction.send({ from, ...SEND_OPTS, ...requireFee(shared) });
+
+  if (!config.hasFpc()) {
+    throw new Error("Private Fee Juice is not enabled in this build. Switch fees to Sponsor.");
+  }
+  try {
+    const { privateFpcForWallet } = await import("./privateFee");
+    const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
+    return interaction.send({ from, ...SEND_OPTS, fee: { paymentMethod } });
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    throw new Error(`could not set up private Fee Juice: ${raw}`);
+  }
 }
 
 /**

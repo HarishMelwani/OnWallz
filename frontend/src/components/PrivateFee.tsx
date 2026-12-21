@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { FPC_ADDRESS, hasFpc } from "../lib/config";
+import { FPC_ADDRESS, hasFpc, hasSponsor } from "../lib/config";
 import { getWallet } from "../lib/wallet";
+import { getFeeMode, setFeeMode, type FeeMode } from "../lib/feeMode";
 
 type Props = {
   address: string | null;
@@ -46,6 +47,7 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
   const dialogRef = useRef<HTMLDivElement>(null);
   const [l1, setL1] = useState<L1Connection | null>(null);
   const [l1Busy, setL1Busy] = useState(false);
+  const [mode, setMode] = useState<FeeMode>(() => getFeeMode());
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingClaim | null>(null);
@@ -102,9 +104,7 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
         import("../lib/privateFee"),
       ]);
       await fee.privateFpcForWallet(wallet, FPC_ADDRESS);
-      const next = await fee.privateFeeBalance(wallet, AztecAddress.fromStringUnsafe(address));
-      fee.setPrivateFeeHint(address, next > 0n);
-      setBalance(next);
+      setBalance(await fee.privateFeeBalance(wallet, AztecAddress.fromStringUnsafe(address)));
     } catch (err) {
       setBalanceError(err instanceof Error ? err.message : String(err));
     }
@@ -149,6 +149,8 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
       await chain.creditPrivateFee(claim, address);
       bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
+      setFeeMode("private");
+      setMode("private");
       await refreshBalance();
       setSuccess(`added ${formatFee(BigInt(claim.amount))} Fee Juice to your private balance`);
       setStatus("");
@@ -175,6 +177,8 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
       await chain.creditPrivateFee(pending, address);
       bridgeLib.clearPendingPrivateFee(address);
       setPending(null);
+      setFeeMode("private");
+      setMode("private");
       await refreshBalance();
       setSuccess("private Fee Juice credit is ready");
       setStatus("");
@@ -208,10 +212,43 @@ export function PrivateFee({ address, walletConnected, onConnectAztec, onClose }
         </div>
 
         <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-          Fees are paid by the shared wFJ Fee Payment Contract, so the public fee payer is
-          the same for everyone. Your private Fee Juice is used first; if it is empty, the
-          shared testnet Fee Juice fallback is used. Your wallet is never the fee payer.
+          Choose how OnWallz pays transaction fees. Your wallet is never the fee payer.
+          Private Fee Juice uses your private balance in the shared wFJ FPC. Sponsor uses
+          the shared testnet payer and is weaker for privacy.
         </p>
+
+        <div className="stack" style={{ gap: 6 }}>
+          <p className="hint" style={{ margin: 0 }}>fee payment</p>
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              type="button"
+              className={`btn sm${mode === "private" ? " primary" : " ghost"}`}
+              onClick={() => {
+                setMode("private");
+                setFeeMode("private");
+              }}
+            >
+              private Fee Juice
+            </button>
+            <button
+              type="button"
+              className={`btn sm${mode === "sponsor" ? " primary" : " ghost"}`}
+              onClick={() => {
+                setMode("sponsor");
+                setFeeMode("sponsor");
+              }}
+              disabled={!hasSponsor()}
+              title={hasSponsor() ? "testnet shared payer" : "not available on this network"}
+            >
+              sponsor
+            </button>
+          </div>
+          <p className="hint" style={{ margin: 0 }}>
+            {mode === "private"
+              ? "sends use your private Fee Juice balance; if it is empty, add credit below."
+              : "sends use the testnet shared Sponsor payer."}
+          </p>
+        </div>
 
         {!hasFpc() && (
           <p className="hint" style={{ margin: 0 }}>

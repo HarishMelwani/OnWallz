@@ -104,68 +104,32 @@ async function feeOptions(
   call: unknown,
   from: AztecAddress,
 ): Promise<Record<string, unknown>> {
-  const fallback = async () => {
+
+  const { getFeeMode } = await import("./feeMode");
+  if (getFeeMode() === "sponsor") {
     const shared = await sharedFeeOptions();
-    if (shared) return requireFee(shared);
-    throw new Error(
-      "no private Fee Juice credit and no shared Fee Juice fallback are available. Add private Fee Juice before sending; direct wallet fee payment is disabled.",
-    );
-  };
+    if (!shared) {
+      throw new Error(
+        "Sponsor fee payment is not available on this network. Switch the fee mode to Private Fee Juice.",
+      );
+    }
+    return requireFee(shared);
+  }
 
-  if (!config.hasFpc()) return fallback();
-
+  if (!config.hasFpc()) {
+    throw new Error("Private Fee Juice is not enabled in this build. Switch the fee mode to Sponsor (testnet).");
+  }
   const wallet = getWallet();
   if (!wallet) throw new Error("connect a wallet before sending");
-  let hasPrivateCredit = false;
   try {
-    const {
-      privateFpcForWallet,
-      privateFeeForCall,
-      privateFeeBalance,
-      privateFeeHint,
-      setPrivateFeeHint,
-    } = await import("./privateFee");
+    const { privateFpcForWallet, privateFeeForCall } = await import("./privateFee");
     const { paymentMethod } = await privateFpcForWallet(wallet, config.FPC_ADDRESS);
-    // Private Fee Juice is the priority path. The balance read is a Nulo
-    // utility round-trip, so after the bridge/balance dialog we cache it and
-    // skip that call on every subsequent send. A stale "1" is corrected by the
-    // Balance-too-low path below.
-    const owner = from.toString();
-    let known = privateFeeHint(owner);
-    if (known === null) {
-      known = (await privateFeeBalance(wallet, from)) > 0n;
-      setPrivateFeeHint(owner, known);
-    }
-    if (!known) return fallback();
-    hasPrivateCredit = true;
     return requireFee({ fee: await privateFeeForCall(call, from, paymentMethod) });
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
-    if (hasPrivateCredit && /Balance too low/i.test(raw)) {
-      try {
-        const { setPrivateFeeHint } = await import("./privateFee");
-        setPrivateFeeHint(from.toString(), false);
-      } catch {
-        // ignore storage failure
-      }
-      const shared = await sharedFeeOptions();
-      if (shared) {
-        console.warn("[onwallz] private Fee Juice empty, using the shared fallback");
-        return requireFee(shared);
-      }
-    }
-    // If the wallet definitely has private credit, do not silently switch to
-    // the shared payer: surface the real private-fee failure instead.
-    if (!hasPrivateCredit) {
-      const shared = await sharedFeeOptions();
-      if (shared) {
-        console.warn("[onwallz] could not read private Fee Juice, using the shared fallback:", raw);
-        return requireFee(shared);
-      }
-    }
     if (/Balance too low/i.test(raw)) {
       throw new Error(
-        "your private Fee Juice balance is too low for this transaction's capped fee. Add private Fee Juice before sending.",
+        "no private Fee Juice credit for this wallet. Add Private Fee Juice in fees, or switch the fee mode to Sponsor (testnet).",
       );
     }
     if (/maxAcceptableGasCost|gas cost|exceeds/i.test(raw)) {
@@ -237,8 +201,6 @@ export async function creditPrivateFee(
     fee = { fee: { paymentMethod, gasSettings } };
   }
   await batch.send({ from: owner, ...fee } as never);
-  const { setPrivateFeeHint } = await import("./privateFee");
-  setPrivateFeeHint(from, true);
 }
 
 const SEND_OPTS = {} as const;

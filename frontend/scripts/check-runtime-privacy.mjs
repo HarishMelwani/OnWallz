@@ -180,6 +180,9 @@ const longReply = await wallContract.methods
   .send({ from: alice });
 await checkTx("reply_long", longReply.receipt.txHash, onwallzAddress, alice);
 console.log("long write and reply paths contain no author address in public outputs");
+const tombstone = await wallContract.methods.tombstone(aliceWall, postId, new Fr(101)).send({ from: bob });
+await checkTx("tombstone", tombstone.receipt.txHash, onwallzAddress, bob);
+console.log("tombstone contains no author address in public outputs");
 
 // Fog is the intentional owner-address exception: linking publishes the owner's
 // address as the claimant, but no note author address.

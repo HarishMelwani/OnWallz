@@ -1,13 +1,17 @@
 import type { Page, Post, Snapshot } from "./types";
 import { dayKey, randomHex } from "./format";
+import { liveAddress } from "./config";
 
-const KEY = "onwallz.demo.v2";
+function key(): string {
+  const contract = liveAddress().toLowerCase();
+  return `onwallz.demo.v2.${contract || "demo"}`;
+}
 
 const empty: Snapshot = { me: null, pages: {}, posts: [], spentBonus: [] };
 
 export function load(): Snapshot {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key());
     if (!raw) return { ...empty };
     const s = JSON.parse(raw) as Snapshot;
     // `me` is never restored: it is derived from whichever wallet is connected.
@@ -18,7 +22,7 @@ export function load(): Snapshot {
 }
 
 export function save(s: Snapshot) {
-  localStorage.setItem(KEY, JSON.stringify(s));
+  localStorage.setItem(key(), JSON.stringify(s));
 }
 
 export function postId(wall: string, index: number): string {

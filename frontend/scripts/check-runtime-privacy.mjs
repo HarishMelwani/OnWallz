@@ -165,7 +165,21 @@ const reply = await wallContract.methods
   .send({ from: alice });
 await checkTx("reply", reply.receipt.txHash, onwallzAddress, alice);
 
-console.log("create, write_short and reply contain no author address in public outputs");
+// Long paths use the 32-field public log shape.
+const carolName = textField("carol");
+const createCarol = await wallContract.methods.create(carolName, 5).send({ from: deployer });
+await checkTx("create(carol)", createCarol.receipt.txHash, onwallzAddress, deployer);
+const longText = Array.from({ length: 32 }, (_, i) => (i === 0 ? textField("hello-world") : Fr.ZERO));
+const longWrite = await wallContract.methods
+  .write(longText, 11, new Fr(202), aliceName, 5)
+  .send({ from: deployer });
+await checkTx("write", longWrite.receipt.txHash, onwallzAddress, deployer);
+const longPostId = await poseidon2Hash([aliceWall, new Fr(1)]);
+const longReply = await wallContract.methods
+  .reply_long(aliceWall, longPostId, longText, 11)
+  .send({ from: alice });
+await checkTx("reply_long", longReply.receipt.txHash, onwallzAddress, alice);
+console.log("long write and reply paths contain no author address in public outputs");
 
 // Fog is the intentional owner-address exception: linking publishes the owner's
 // address as the claimant, but no note author address.
@@ -180,7 +194,9 @@ const link = await wallContract.methods
   .link_fog(aliceWall, fogLabelField(fogLabel), fogLabel.length)
   .send({ from: alice });
 await checkTx("link_fog", link.receipt.txHash, onwallzAddress, bob, alice);
-console.log("FogLinked: only the intended owner address exception is present");
+const unlink = await wallContract.methods.unlink_fog(aliceWall).send({ from: alice });
+await checkTx("unlink_fog", unlink.receipt.txHash, onwallzAddress, alice);
+console.log("FogLinked: only the intended owner address exception is present; unlink is clean");
 
 console.log("runtime privacy check passed for create, write_short, reply and Fog link");
 await wallet.stop();

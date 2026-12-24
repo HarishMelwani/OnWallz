@@ -110,6 +110,24 @@ export function Home({
   // Latest activity is read from the chain. The local cache could hold posts
   // written to an older contract, which then appeared here and nowhere else.
   const [recent, setRecent] = useState<Post[]>([]);
+  const [chainMyPosts, setChainMyPosts] = useState<Post[] | null>(null);
+  const mineHandle = mine?.handle ?? null;
+  useEffect(() => {
+    setChainMyPosts(null);
+    if (!walletConnected || !mineHandle || !address) return;
+    let cancelled = false;
+    import("../lib/chain")
+      .then((chain) => chain.readWall(mineHandle, address))
+      .then((rows) => {
+        if (!cancelled) {
+          setChainMyPosts(rows.map((row) => ({ ...row, wall: mineHandle })) as Post[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [walletConnected, mineHandle, address]);
   useEffect(() => {
     if (!address) return;
     let cancelled = false;
@@ -137,11 +155,8 @@ export function Home({
     };
   }, [address]);
 
-  const myWallPosts = mine ? postsFor(snap, mine.handle) : [];
-  const waiting = myWallPosts.filter((p) => !p.replied);
-  const today = new Date().toDateString();
-  const todayCount = snap.posts.filter((p) => new Date(p.ts).toDateString() === today).length;
-  const wallCount = Object.keys(snap.pages).length;
+  const myWallPosts = chainMyPosts ?? (mine ? postsFor(snap, mine.handle) : []);
+  const waiting = myWallPosts.filter((p) => !p.replied && !p.deleted);
 
   async function shareMyWall() {
     if (!mine) return;
@@ -356,8 +371,10 @@ export function Home({
           <button className="btn primary" onClick={() => onLookup(mine.handle)}>
             open my wall
           </button>
-          <span className="chip">{todayCount} written today</span>
-          <span className="chip">{wallCount} walls</span>
+          <span className="chip">
+            {myWallPosts.length} {myWallPosts.length === 1 ? "note" : "notes"} on your wall
+          </span>
+          <span className="chip">{waiting.length} waiting for your reply</span>
         </div>
       </section>
 

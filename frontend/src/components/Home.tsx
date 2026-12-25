@@ -314,9 +314,6 @@ export function Home({
       >
         {exact ? `open @${typed}` : typed ? `@${typed} does not exist` : "choose a wall"}
       </button>
-      <span className="hint">
-        {walls.length} {walls.length === 1 ? "wall" : "walls"} registered
-      </span>
     </div>
   );
 

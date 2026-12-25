@@ -494,6 +494,8 @@ function explainRevert(err: unknown, wallName: string): Error {
   return err instanceof Error ? err : new Error(raw);
 }
 
+const WRITE_CUTOFF_BUFFER_MS = 5 * 60 * 1000;
+
 export async function writeOnWall(
   wall: string,
   text: string,
@@ -501,6 +503,21 @@ export async function writeOnWall(
   identity?: { mode: 0 | 1; tag?: string },
   long = false,
 ) {
+  const now = Date.now();
+  const today = new Date(now);
+  const nextMidnightUtc = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate() + 1,
+  );
+  if (now >= nextMidnightUtc - WRITE_CUTOFF_BUFFER_MS) {
+    const minutes = Math.max(1, Math.ceil((nextMidnightUtc - now) / 60000));
+    throw new Error(
+      `notes need a few minutes to land before midnight UTC. ` +
+        `please try again after 00:00 UTC (in about ${minutes} min).`,
+    );
+  }
+
   const { fields, length } = packText(text);
   const packed = packText(wall.trim().replace(/^@/, "").toLowerCase());
   const c = await contract();

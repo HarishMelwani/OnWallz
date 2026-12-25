@@ -267,6 +267,10 @@ pub contract OnWallz {
 
         // One post per person, per wall, per day.
         let day = self.context.get_anchor_block_header().timestamp() / 86400;
+        // A note counts on the UTC day it lands. Cap inclusion at the end of the
+        // anchor day so an old anchor cannot be held past midnight and used as
+        // yesterday's slot.
+        self.context.set_expiration_timestamp((day + 1) * 86400 - 1);
         let limit = poseidon2_hash([secret, wall, day as Field, DOMAIN_DAILY]);
         self.context.push_nullifier_unsafe(limit);
 
@@ -296,6 +300,10 @@ pub contract OnWallz {
 
         let secret = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
         let day = self.context.get_anchor_block_header().timestamp() / 86400;
+        // A note counts on the UTC day it lands. Cap inclusion at the end of the
+        // anchor day so an old anchor cannot be held past midnight and used as
+        // yesterday's slot.
+        self.context.set_expiration_timestamp((day + 1) * 86400 - 1);
         let limit = poseidon2_hash([secret, wall, day as Field, DOMAIN_DAILY]);
         self.context.push_nullifier_unsafe(limit);
         let key = poseidon2_hash([secret, wall, nonce]);

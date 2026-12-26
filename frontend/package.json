@@ -11,7 +11,8 @@
     "check:artifact": "node scripts/check-artifact.mjs",
     "check:privacy": "node scripts/check-privacy.mjs",
     "check:privacy:runtime": "node scripts/check-runtime-privacy.mjs",
-    "check:privacy:boundary": "node scripts/check-day-boundary.mjs"
+    "check:privacy:boundary": "node scripts/check-day-boundary.mjs",
+    "sync:artifact": "bash ../scripts/sync-artifact.sh"
   },
   "dependencies": {
     "@alejoamiras/private-fee-juice": "6.0.0",

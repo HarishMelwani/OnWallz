@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "check:artifact": "node scripts/check-artifact.mjs",
     "check:privacy": "node scripts/check-privacy.mjs",
-    "check:privacy:runtime": "node scripts/check-runtime-privacy.mjs"
+    "check:privacy:runtime": "node scripts/check-runtime-privacy.mjs",
+    "check:privacy:boundary": "node scripts/check-day-boundary.mjs"
   },
   "dependencies": {
     "@alejoamiras/private-fee-juice": "6.0.0",
